@@ -120,3 +120,5 @@ approved WBS or PD3 acceptance criteria explicitly require them.
 Decision needed: [VERIFY] whether PD3 requires role self-selection. If added,
 do not expose Admin assignment to public registration; use an approved
 Instructor verification or admin approval policy.
+
+## 9. It is okay to have same asset code as long as its not on the same builing . eg room 201 on NGE is not  the same on GLE 201  

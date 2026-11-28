@@ -4,19 +4,19 @@ from typing import Optional
 from access_logging.models import LabVisit
 from .models import Room
 
-STAFF_ROLES = {"ADMIN", "INSTRUCTOR"}
+UNRESTRICTED_ROLES = {"ADMIN"}
 
 
 @dataclass
 class BorrowScope:
-    restricted: bool            # True for students/researchers
+    restricted: bool            # True for non-admin roles (Student, Instructor)
     visit: Optional[LabVisit] = None
     room: Optional[Room] = None
     reason: str = ""            # "", "no_visit", "no_room"
 
 
 def is_unrestricted(user) -> bool:
-    return user.is_superuser or getattr(user, "role", None) in STAFF_ROLES
+    return user.is_superuser or getattr(user, "role", None) in UNRESTRICTED_ROLES
 
 
 def borrow_scope(user) -> BorrowScope:

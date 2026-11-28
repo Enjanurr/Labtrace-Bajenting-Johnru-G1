@@ -15,14 +15,26 @@ INPUT_CLASSES = (
 
 
 class RegistrationForm(UserCreationForm):
+    REGISTRATION_ROLE_CHOICES = (
+        (User.Role.STUDENT, User.Role.STUDENT.label),
+        (User.Role.INSTRUCTOR, User.Role.INSTRUCTOR.label),
+    )
+    ALLOWED_REGISTRATION_ROLES = {User.Role.STUDENT, User.Role.INSTRUCTOR}
+
     email = forms.EmailField(
         label="Institutional email",
         help_text="Must be an institutional address, e.g. juan.delacruz@cit.edu",
     )
+    role = forms.ChoiceField(
+        label="Role",
+        choices=REGISTRATION_ROLE_CHOICES,
+        initial=User.Role.STUDENT,
+        help_text="Select Student or Instructor.",
+    )
 
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("username", "first_name", "last_name", "email")
+        fields = ("username", "first_name", "last_name", "email", "role")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -54,7 +66,8 @@ class RegistrationForm(UserCreationForm):
         }
         for name, field in self.fields.items():
             field.widget.attrs["class"] = INPUT_CLASSES
-            field.widget.attrs["placeholder"] = placeholders.get(name, "")
+            if name in placeholders:
+                field.widget.attrs["placeholder"] = placeholders[name]
             field.widget.attrs["autocomplete"] = autocompletes.get(name, "off")
 
         # Single source of truth for the jQuery live hint in main.js
@@ -71,9 +84,18 @@ class RegistrationForm(UserCreationForm):
             )
         return email
 
+    def clean_role(self):
+        role = (self.cleaned_data.get("role") or "").strip().upper()
+        if role not in self.ALLOWED_REGISTRATION_ROLES:
+            raise forms.ValidationError(
+                "Please select either Student or Instructor.",
+                code="invalid_role",
+            )
+        return role
+
     def save(self, commit=True):
         user = super().save(commit=False)  # password is hashed here
-        user.role = User.Role.STUDENT      # never trust self-selected roles
+        user.role = self.cleaned_data["role"]
         if commit:
             user.save()
         return user

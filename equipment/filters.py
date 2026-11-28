@@ -27,9 +27,9 @@ def filter_context(request, scope: BorrowScope):
             else Room.objects.none()
         ),
         "selected_room": (
-            str(scope.room.pk)
-            if scope.restricted and scope.room
-            else request.GET.get("room", "") if not scope.restricted else ""
+            request.GET.get("room", "")
+            if not scope.restricted
+            else ""
         ),
         "q": request.GET.get("q", ""),
     }

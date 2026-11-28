@@ -10,14 +10,12 @@ from urllib.parse import urlencode
 
 from access_logging.models import LabVisit
 from authentication.models import User
-from users.decorators import forbidden_response, role_required
+from users.decorators import forbidden_response
 
 from .forms import AssetForm, BorrowForm, ReturnForm
 from .models import Asset, Condition, EquipmentLog
 from .filters import filter_assets, filter_context
-from .room_scope import borrow_scope, check_borrow_allowed, scope_assets
-
-STAFF_ROLES = (User.Role.INSTRUCTOR, User.Role.ADMIN)
+from .room_scope import borrow_scope, check_borrow_allowed, is_unrestricted, scope_assets
 
 # What happens to the asset depending on its condition on return
 RETURN_STATUS = {
@@ -50,6 +48,8 @@ def inventory_view(request):
 
     params = request.GET.copy()
     params.pop("page", None)
+    if scope.restricted:
+        params.pop("room", None)
 
     return render(
         request,
@@ -61,6 +61,7 @@ def inventory_view(request):
             "statuses": Asset.Availability.choices,
             "querystring": params.urlencode(),
             "scope": scope,
+            "show_room_filter": not scope.restricted,
             "can_borrow": scope.visit is not None
             and (not scope.restricted or scope.room is not None),
             **filter_context(request, scope),
@@ -140,7 +141,7 @@ def return_view(request, pk):
     log = get_object_or_404(
         EquipmentLog.objects.select_related("asset", "visit__user"), pk=pk
     )
-    if log.visit.user_id != request.user.pk and request.user.role not in STAFF_ROLES:
+    if log.visit.user_id != request.user.pk and not is_unrestricted(request.user):
         return forbidden_response(request)
 
     if log.returned_at:
@@ -196,8 +197,10 @@ def my_equipment_view(request):
     )
 
 
-@role_required(*STAFF_ROLES)
+@login_required
 def asset_form_view(request, pk=None):
+    if not is_unrestricted(request.user):
+        return forbidden_response(request)
     asset = get_object_or_404(Asset, pk=pk) if pk else None
 
     if request.method == "POST":

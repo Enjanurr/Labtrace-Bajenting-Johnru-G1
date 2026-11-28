@@ -92,6 +92,21 @@ class AssetForm(forms.ModelForm):
             )
         return room
 
+    def clean(self):
+        cleaned = super().clean()
+        room = cleaned.get("room")
+        if self.instance.pk and room is not None:
+            duplicate = Asset.objects.filter(
+                room__building=room.building,
+                asset_code=self.instance.asset_code,
+            ).exclude(pk=self.instance.pk)
+            if duplicate.exists():
+                self.add_error(
+                    "room",
+                    f"An asset with code {self.instance.asset_code} already exists in {room.building}.",
+                )
+        return cleaned
+
     def save(self, commit=True):
         asset = super().save(commit=False)
         if not asset.pk:
@@ -99,15 +114,7 @@ class AssetForm(forms.ModelForm):
                 raise ValueError("A room is required to create an asset.")
 
             with transaction.atomic():
-                room = Room.objects.select_for_update().get(pk=asset.room_id)
-                next_number = room.last_asset_number + 1
-                while Asset.objects.filter(
-                    asset_code=f"{room.code_prefix}-{next_number:03d}"
-                ).exists():
-                    next_number += 1
-                asset.asset_code = f"{room.code_prefix}-{next_number:03d}"
-                room.last_asset_number = next_number
-                room.save(update_fields=["last_asset_number"])
+                asset.asset_code = Asset.generate_code_for_room(asset.room_id)
                 if commit:
                     asset.save()
         elif commit:
@@ -119,22 +126,38 @@ class RoomForm(forms.ModelForm):
     class Meta:
         model = Room
         fields = (
+            "building",
             "name",
             "code_prefix",
             "lab_type",
-            "building",
             "capacity",
             "is_active",
         )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["building"].choices = [
+            ("", "Select a building..."),
+            *Room.Building.choices,
+        ]
+        self.fields["building"].required = True
         self.fields["code_prefix"].required = False
         self.fields["code_prefix"].help_text = (
             "Optional. If blank, a prefix is derived from the room name."
         )
         for field in self.fields.values():
-            field.widget.attrs["class"] = INPUT_CLASSES
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs["class"] = (
+                    "h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                )
+            else:
+                field.widget.attrs["class"] = INPUT_CLASSES
+
+    def clean_building(self):
+        building = (self.cleaned_data.get("building") or "").strip().upper()
+        if building not in Room.Building.values:
+            raise forms.ValidationError("Select a valid building.")
+        return building
 
     def clean_name(self):
         return self.cleaned_data["name"].strip()
@@ -147,14 +170,29 @@ class RoomForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        building = cleaned.get("building")
+        name = cleaned.get("name")
         prefix = cleaned.get("code_prefix")
-        if prefix:
-            duplicate = Room.objects.filter(code_prefix=prefix)
+
+        if building and name:
+            dup_name = Room.objects.filter(building=building, name__iexact=name)
             if self.instance.pk:
-                duplicate = duplicate.exclude(pk=self.instance.pk)
-            if duplicate.exists():
+                dup_name = dup_name.exclude(pk=self.instance.pk)
+            if dup_name.exists():
+                self.add_error(
+                    "name",
+                    f"A room named '{name}' already exists in {building}.",
+                )
+
+        if building and prefix:
+            dup_prefix = Room.objects.filter(
+                building=building, code_prefix__iexact=prefix
+            )
+            if self.instance.pk:
+                dup_prefix = dup_prefix.exclude(pk=self.instance.pk)
+            if dup_prefix.exists():
                 self.add_error(
                     "code_prefix",
-                    "This room prefix is already in use.",
+                    f"Room prefix '{prefix}' is already in use in {building}.",
                 )
         return cleaned

@@ -54,6 +54,8 @@
         <p id="email-hint" class="-mt-1 text-xs"></p>
       </div>
 
+      {% include "authentication/_field.html" with field=form.role %}
+
       {% include "authentication/_field.html" with field=form.password1 toggle=True %}
       {% include "authentication/_field.html" with field=form.password2 toggle=True %}
 

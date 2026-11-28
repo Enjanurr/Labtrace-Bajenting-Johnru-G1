@@ -1,8 +1,11 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from access_logging.models import LabVisit
 from equipment.models import Asset, Condition, EquipmentLog
+
+from .forms import RegistrationForm
 
 User = get_user_model()
 
@@ -68,3 +71,90 @@ class LoginBehaviorTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.wsgi_request.user.is_authenticated)
         self.assertContains(response, "Logout blocked")
+
+
+class RegistrationBehaviorTests(TestCase):
+    def _payload(self, **overrides):
+        data = {
+            "username": "newuser",
+            "first_name": "New",
+            "last_name": "User",
+            "email": "newuser@cit.edu",
+            "role": User.Role.STUDENT,
+            "password1": "StrongPass123!",
+            "password2": "StrongPass123!",
+        }
+        data.update(overrides)
+        return data
+
+    def test_register_page_offers_only_student_and_instructor_roles(self):
+        response = self.client.get(reverse("authentication:register"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "registration/register.html")
+        form = response.context["form"]
+        role_values = [choice[0] for choice in form.fields["role"].choices]
+        self.assertEqual(role_values, [User.Role.STUDENT, User.Role.INSTRUCTOR])
+        self.assertNotIn(User.Role.ADMIN, role_values)
+        self.assertNotIn(User.Role.RESEARCHER, role_values)
+
+    def test_register_student_and_home_routing(self):
+        response = self.client.post(
+            reverse("authentication:register"),
+            self._payload(
+                username="studentreg",
+                email="studentreg@cit.edu",
+                role=User.Role.STUDENT,
+            ),
+        )
+
+        self.assertRedirects(response, reverse("authentication:login"))
+        user = User.objects.get(username="studentreg")
+        self.assertEqual(user.role, User.Role.STUDENT)
+
+        self.client.force_login(user)
+        home_response = self.client.get(reverse("dashboard:home"))
+        self.assertRedirects(home_response, reverse("dashboard:student"))
+
+    def test_register_instructor_and_home_routing(self):
+        response = self.client.post(
+            reverse("authentication:register"),
+            self._payload(
+                username="instructorreg",
+                email="instructorreg@cit.edu",
+                role=User.Role.INSTRUCTOR,
+            ),
+        )
+
+        self.assertRedirects(response, reverse("authentication:login"))
+        user = User.objects.get(username="instructorreg")
+        self.assertEqual(user.role, User.Role.INSTRUCTOR)
+
+        self.client.force_login(user)
+        home_response = self.client.get(reverse("dashboard:home"))
+        self.assertRedirects(home_response, reverse("dashboard:instructor"))
+
+    def test_register_rejects_admin_and_researcher_roles(self):
+        for forbidden_role in (User.Role.ADMIN, User.Role.RESEARCHER):
+            response = self.client.post(
+                reverse("authentication:register"),
+                self._payload(
+                    username=f"bad_{forbidden_role.lower()}",
+                    email=f"bad_{forbidden_role.lower()}@cit.edu",
+                    role=forbidden_role,
+                ),
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertFormError(
+                response.context["form"],
+                "role",
+                f"Select a valid choice. {forbidden_role} is not one of the available choices.",
+            )
+            self.assertFalse(
+                User.objects.filter(username=f"bad_{forbidden_role.lower()}").exists()
+            )
+
+            form = RegistrationForm()
+            form.cleaned_data = {"role": forbidden_role}
+            with self.assertRaises(ValidationError):
+                form.clean_role()

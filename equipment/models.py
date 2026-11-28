@@ -15,12 +15,19 @@ class Room(models.Model):
         COMPUTER = "COMPUTER", "Computer Lab"
         ELECTRONICS = "ELECTRONICS", "Electronics Lab"
         GENERAL = "GENERAL", "General Lab"
+        ENGINEERING = "ENGINEERING" , "Engineering Lab" 
         OTHER = "OTHER", "Other"
 
-    name = models.CharField(max_length=100, unique=True)
+    class Building(models.TextChoices):
+        NGE = "NGE", "NGE"
+        GLE = "GLE", "GLE"
+        RTL = "RTL", "RTL"
+        SAL = "SAL", "SAL"
+        MAIN = "MAIN", "MAIN"
+
+    name = models.CharField(max_length=100)
     code_prefix = models.CharField(
         max_length=8,
-        unique=True,
         blank=True,
         validators=[
             RegexValidator(
@@ -34,7 +41,11 @@ class Room(models.Model):
         choices=LabType.choices,
         default=LabType.GENERAL,
     )
-    building = models.CharField(max_length=100, blank=True)
+    building = models.CharField(
+        max_length=100,
+        choices=Building.choices,
+        default=Building.MAIN,
+    )
     capacity = models.PositiveIntegerField(
         default=30,
         validators=[MinValueValidator(1)],
@@ -44,9 +55,21 @@ class Room(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["building", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["building", "name"],
+                name="unique_room_name_per_building",
+            ),
+            models.UniqueConstraint(
+                fields=["building", "code_prefix"],
+                name="unique_room_prefix_per_building",
+            ),
+        ]
 
     def __str__(self):
+        if self.building:
+            return f"{self.name} ({self.building} · {self.code_prefix})"
         return f"{self.name} ({self.code_prefix})"
 
     def save(self, *args, **kwargs):
@@ -78,7 +101,7 @@ class Asset(models.Model):
         MAINTENANCE = "MAINTENANCE", "Maintenance"
         MISSING = "MISSING", "Missing"
 
-    asset_code = models.CharField(max_length=50, unique=True)
+    asset_code = models.CharField(max_length=50, db_index=True)
     name = models.CharField(max_length=150)
     room = models.ForeignKey(
         Room,
@@ -96,6 +119,33 @@ class Asset(models.Model):
 
     class Meta:
         ordering = ["asset_code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["room", "asset_code"],
+                condition=Q(room__isnull=False),
+                name="unique_asset_code_per_room",
+            ),
+            models.UniqueConstraint(
+                fields=["asset_code"],
+                condition=Q(room__isnull=True),
+                name="unique_unassigned_asset_code",
+            ),
+        ]
+
+    @classmethod
+    def generate_code_for_room(cls, room_id):
+        """Generate the next sequential asset code scoped to the room's building."""
+        room = Room.objects.select_for_update().get(pk=room_id)
+        next_number = room.last_asset_number + 1
+        while cls.objects.filter(
+            room__building=room.building,
+            asset_code=f"{room.code_prefix}-{next_number:03d}",
+        ).exists():
+            next_number += 1
+        code = f"{room.code_prefix}-{next_number:03d}"
+        room.last_asset_number = next_number
+        room.save(update_fields=["last_asset_number"])
+        return code
 
     def save(self, *args, **kwargs):
         if not self.pk and not self.asset_code:
@@ -103,19 +153,12 @@ class Asset(models.Model):
 
             with transaction.atomic():
                 if self.room_id:
-                    room = Room.objects.select_for_update().get(pk=self.room_id)
-                    next_number = room.last_asset_number + 1
-                    while Asset.objects.filter(
-                        asset_code=f"{room.code_prefix}-{next_number:03d}"
-                    ).exists():
-                        next_number += 1
-                    self.asset_code = f"{room.code_prefix}-{next_number:03d}"
-                    room.last_asset_number = next_number
-                    room.save(update_fields=["last_asset_number"])
+                    self.asset_code = self.generate_code_for_room(self.room_id)
                 else:
                     next_number = 1
                     while Asset.objects.filter(
-                        asset_code=f"EQ-{next_number:03d}"
+                        room__isnull=True,
+                        asset_code=f"EQ-{next_number:03d}",
                     ).exists():
                         next_number += 1
                     self.asset_code = f"EQ-{next_number:03d}"

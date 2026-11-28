@@ -25,7 +25,9 @@ def room_list(request):
     q = request.GET.get("q", "").strip()
     rooms = Room.objects.annotate(asset_count=Count("assets"))
     if q:
-        rooms = rooms.filter(Q(name__icontains=q) | Q(code_prefix__icontains=q))
+        rooms = rooms.filter(
+            Q(name__icontains=q) | Q(code_prefix__icontains=q) | Q(building__icontains=q)
+        )
     return render(request, "equipment/room_list.html", {"rooms": rooms, "q": q})
 
 
@@ -34,7 +36,10 @@ def room_create(request):
     form = RoomForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         room = form.save()
-        messages.success(request, f"Room {room.name} created with prefix {room.code_prefix}.")
+        messages.success(
+            request,
+            f"Room {room.name} ({room.building}) created with prefix {room.code_prefix}.",
+        )
         return redirect("equipment:room_list")
     return render(request, "equipment/room_form.html", {"form": form, "title": "Add Room"})
 
@@ -45,6 +50,6 @@ def room_edit(request, pk):
     form = RoomForm(request.POST or None, instance=room)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, f"Room {room.name} updated.")
+        messages.success(request, f"Room {room.name} ({room.building}) updated.")
         return redirect("equipment:room_list")
     return render(request, "equipment/room_form.html", {"form": form, "title": f"Edit {room.name}"})

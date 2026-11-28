@@ -19,7 +19,7 @@ def register_view(request):
             user = form.save()
             messages.success(
                 request,
-                f"Account created for {user.username}. You can now sign in.",
+                f"Account created for {user.username} ({user.get_role_display()}). You can now sign in.",
             )
             return redirect("authentication:login")
     else:
