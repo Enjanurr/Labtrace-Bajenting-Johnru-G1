@@ -37,6 +37,12 @@ class RateLimitedPasswordResetView(auth_views.PasswordResetView):
         record_attempt("password_reset", request)
         return super().post(request, *args, **kwargs)
 
+
+class LabTracePasswordChangeView(auth_views.PasswordChangeView):
+    def form_valid(self, form):
+        messages.success(self.request, "Your password has been updated.")
+        return super().form_valid(form)
+
 class ProfileDetailView(LoginRequiredMixin, TemplateView):
     template_name = "users/profile.html"
 

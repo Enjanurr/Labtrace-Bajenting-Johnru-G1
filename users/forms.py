@@ -1,6 +1,10 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
+from django.contrib.auth.forms import (
+    PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
+)
 from django.core.exceptions import ValidationError
 
 from authentication.forms import INPUT_CLASSES
@@ -99,25 +103,43 @@ class LabTracePasswordResetForm(PasswordResetForm):
         return self.cleaned_data["email"].strip().lower()
 
 
+def _style_new_password_fields(fields):
+    fields["new_password1"].label = "New Password"
+    fields["new_password1"].help_text = (
+        "At least 8 characters. Avoid common words or all-numeric passwords."
+    )
+    fields["new_password1"].widget.attrs.update(
+        {
+            "class": INPUT_CLASSES,
+            "placeholder": "Create a new password",
+            "autocomplete": "new-password",
+        }
+    )
+    fields["new_password2"].label = "Confirm New Password"
+    fields["new_password2"].widget.attrs.update(
+        {
+            "class": INPUT_CLASSES,
+            "placeholder": "Confirm your new password",
+            "autocomplete": "new-password",
+        }
+    )
+
+
 class LabTraceSetPasswordForm(SetPasswordForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["new_password1"].label = "New Password"
-        self.fields["new_password1"].help_text = (
-            "At least 8 characters. Avoid common words or all-numeric passwords."
-        )
-        self.fields["new_password1"].widget.attrs.update(
+        _style_new_password_fields(self.fields)
+
+
+class LabTracePasswordChangeForm(PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = "Current Password"
+        self.fields["old_password"].widget.attrs.update(
             {
                 "class": INPUT_CLASSES,
-                "placeholder": "Create a new password",
-                "autocomplete": "new-password",
+                "placeholder": "Enter your current password",
+                "autocomplete": "current-password",
             }
         )
-        self.fields["new_password2"].label = "Confirm New Password"
-        self.fields["new_password2"].widget.attrs.update(
-            {
-                "class": INPUT_CLASSES,
-                "placeholder": "Confirm your new password",
-                "autocomplete": "new-password",
-            }
-        )
+        _style_new_password_fields(self.fields)
