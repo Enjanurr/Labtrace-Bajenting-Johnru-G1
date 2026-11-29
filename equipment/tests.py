@@ -331,6 +331,58 @@ class EquipmentBehaviorTests(TestCase):
         self.assertEqual(scope.room, self.room)
         self.assertEqual(scope.visit, self.visit)
 
+    def test_borrowed_asset_cannot_be_borrowed_again(self):
+        self.asset.availability_status = Asset.Availability.BORROWED
+        self.asset.save(update_fields=["availability_status"])
+
+        response = self.client.post(
+            reverse("equipment:borrow"),
+            {"asset": self.asset.pk, "pre_condition": Condition.GOOD},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(EquipmentLog.objects.filter(asset=self.asset).exists())
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.availability_status, Asset.Availability.BORROWED)
+
+    def test_equipment_list_requires_login(self):
+        self.client.logout()
+
+        response = self.client.get(reverse("equipment:inventory"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("authentication:login"), response["Location"])
+
+    def test_student_cannot_return_other_students_loan(self):
+        log = EquipmentLog.objects.create(
+            visit=self.visit,
+            asset=self.asset,
+            pre_condition=Condition.GOOD,
+        )
+        self.asset.availability_status = Asset.Availability.BORROWED
+        self.asset.save(update_fields=["availability_status"])
+
+        other_student = User.objects.create_user(
+            username="otherstudent",
+            email="otherstudent@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.STUDENT,
+        )
+        self.client.force_login(other_student)
+
+        return_url = reverse("equipment:return", kwargs={"pk": log.pk})
+        self.assertEqual(self.client.get(return_url).status_code, 403)
+
+        post_resp = self.client.post(
+            return_url,
+            {"post_condition": Condition.GOOD},
+        )
+        self.assertEqual(post_resp.status_code, 403)
+        log.refresh_from_db()
+        self.asset.refresh_from_db()
+        self.assertIsNone(log.returned_at)
+        self.assertEqual(self.asset.availability_status, Asset.Availability.BORROWED)
+
 
 class RoomAndAssetCodeTests(TestCase):
     def setUp(self):

@@ -69,8 +69,10 @@ class AuditPerformanceTests(TestCase):
             for i, inc in enumerate(incidents)
         ])
 
-    def api(self, **params):
+    def setUp(self):
         self.client.force_login(self.admin)
+
+    def api(self, **params):
         return self.client.get(reverse("dashboard:audit_api"), params)
 
     # ---- pagination ----------------------------------------------------

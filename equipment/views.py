@@ -152,12 +152,17 @@ def return_view(request, pk):
         form = ReturnForm(request.POST, instance=log)
         if form.is_valid():
             with transaction.atomic():
-                entry = form.save(commit=False)
-                entry.returned_at = timezone.now()
-                entry.save()
-                asset = entry.asset
-                asset.availability_status = RETURN_STATUS[entry.post_condition]
+                locked_log = EquipmentLog.objects.select_for_update().get(pk=log.pk)
+                if locked_log.returned_at:
+                    messages.info(request, "This item was already returned.")
+                    return redirect("equipment:mine")
+                asset = Asset.objects.select_for_update().get(pk=locked_log.asset_id)
+                locked_log.post_condition = form.cleaned_data["post_condition"]
+                locked_log.returned_at = timezone.now()
+                locked_log.save(update_fields=["post_condition", "returned_at"])
+                asset.availability_status = RETURN_STATUS[locked_log.post_condition]
                 asset.save(update_fields=["availability_status"])
+                entry = locked_log
 
             if entry.post_condition == Condition.GOOD:
                 messages.success(request, f"{asset.asset_code} returned. Thank you!")

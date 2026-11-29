@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -9,11 +10,32 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import TemplateView, UpdateView
 from django.views.decorators.http import require_POST
 
+from authentication.ratelimit import (
+    format_lockout_message,
+    is_rate_limited,
+    record_attempt,
+)
+
 from .decorators import role_required
 from .forms import ProfileForm, UserRoleForm
 
 User = get_user_model()
 ADMIN = User.Role.ADMIN
+
+
+class RateLimitedPasswordResetView(auth_views.PasswordResetView):
+    def post(self, request, *args, **kwargs):
+        limited, retry_after = is_rate_limited("password_reset", request)
+        if limited:
+            messages.error(request, format_lockout_message(retry_after))
+            response = self.render_to_response(
+                self.get_context_data(form=self.get_form()),
+                status=429,
+            )
+            response["Retry-After"] = str(retry_after)
+            return response
+        record_attempt("password_reset", request)
+        return super().post(request, *args, **kwargs)
 
 class ProfileDetailView(LoginRequiredMixin, TemplateView):
     template_name = "users/profile.html"

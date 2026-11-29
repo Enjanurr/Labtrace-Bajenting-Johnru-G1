@@ -21,7 +21,7 @@ LAB_NAMES = ["Computer Lab 1", "Computer Lab 2", "Research Lab"]
 USERS = [  # (local part, role, first, last, department)
     ("demo.admin", "ADMIN", "Alex", "Admin", "Administration"),
     ("demo.instructor", "INSTRUCTOR", "Ines", "Villanueva", "CCS"),
-    ("demo.researcher", "RESEARCHER", "Rafael", "Mendoza", "CCS"),
+    ("demo.instructor2", "INSTRUCTOR", "Rafael", "Mendoza", "CCS"),
     ("demo.student1", "STUDENT", "Sofia", "Santos", "CCS"),
     ("demo.student2", "STUDENT", "Miguel", "Reyes", "CCS"),
     ("demo.student3", "STUDENT", "Ana", "Cruz", "CCS"),
@@ -135,7 +135,7 @@ class Command(BaseCommand):
         h1 = visit(u["demo.student1"], labs[0], purposes[0], now - timedelta(days=3, hours=3), now - timedelta(days=3, hours=1))
         h2 = visit(u["demo.student2"], labs[1], purposes[2], now - timedelta(days=2, hours=5), now - timedelta(days=2, hours=2))
         h3 = visit(u["demo.student3"], labs[0], purposes[0], now - timedelta(days=1, hours=4), now - timedelta(days=1, hours=2))
-        visit(u["demo.researcher"], labs[2], purposes[1], now - timedelta(days=1, hours=8), now - timedelta(days=1, hours=1))
+        visit(u["demo.instructor2"], labs[2], purposes[1], now - timedelta(days=1, hours=8), now - timedelta(days=1, hours=1))
         visit(u["demo.student4"], labs[1], purposes[3], now - timedelta(hours=30), now - timedelta(hours=28))
 
         loan(h1, assets["Webcam Logitech C920"], now - timedelta(days=3, hours=3),
@@ -151,7 +151,7 @@ class Command(BaseCommand):
         a1 = visit(u["demo.student1"], labs[0], purposes[0], now - timedelta(minutes=95))
         a2 = visit(u["demo.student2"], labs[0], purposes[2], now - timedelta(minutes=40))
         a3 = visit(u["demo.student3"], labs[1], purposes[0], now - timedelta(minutes=20))
-        visit(u["demo.researcher"], labs[2], purposes[1], now - timedelta(hours=3))
+        visit(u["demo.instructor2"], labs[2], purposes[1], now - timedelta(hours=3))
 
         # Active loans.
         laptop_log = loan(a1, assets["Laptop Dell 5420"], now - timedelta(minutes=85))
@@ -184,7 +184,7 @@ class Command(BaseCommand):
                  C.MALFUNCTION, V.LOW, a2,
                  steps=[(instructor, S.INVESTIGATION, ""),
                         (admin, S.RESOLVED, "Replaced the mouse with a spare.")])
-        incident(u["demo.researcher"], "Aircon too loud in Research Lab",
+        incident(u["demo.instructor2"], "Aircon too loud in Research Lab",
                  "Rattling noise from the ceiling unit.",
                  C.OTHER, V.LOW,
                  steps=[(instructor, S.INVESTIGATION, ""),

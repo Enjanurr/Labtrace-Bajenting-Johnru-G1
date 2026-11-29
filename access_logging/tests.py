@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from equipment.models import Room
+from equipment.models import Asset, Condition, EquipmentLog, Room
 
 from .models import LabVisit
 
@@ -93,3 +93,35 @@ class VisitBehaviorTests(TestCase):
         visit.refresh_from_db()
         self.assertEqual(visit.status, LabVisit.Status.COMPLETED)
         self.assertIsNotNone(visit.check_out_time)
+
+    def test_checkout_blocked_with_unreturned_item(self):
+        visit = LabVisit.objects.create(
+            user=self.user,
+            lab_location="Computer Lab 1",
+            purpose=LabVisit.Purpose.CLASS,
+            room=self.room,
+        )
+        asset = Asset.objects.create(
+            asset_code="NGE-001",
+            name="Multimeter",
+            room=self.room,
+            availability_status=Asset.Availability.BORROWED,
+        )
+        EquipmentLog.objects.create(
+            visit=visit,
+            asset=asset,
+            pre_condition=Condition.GOOD,
+        )
+
+        response = self.client.post(
+            reverse("access_logging:check_out", kwargs={"pk": visit.pk}),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(response.status_code, 409)
+        data = response.json()
+        self.assertFalse(data["ok"])
+        self.assertIn("borrowed item", data["error"])
+        visit.refresh_from_db()
+        self.assertEqual(visit.status, LabVisit.Status.ACTIVE)
+        self.assertIsNone(visit.check_out_time)

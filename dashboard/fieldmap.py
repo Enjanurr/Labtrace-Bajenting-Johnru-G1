@@ -13,6 +13,7 @@ LOG_RETURNED = "returned_at"    # NULL while the item is still out
 
 # equipment.Asset
 ASSET_NAME = "name"
+ASSET_CODE = "asset_code"
 ASSET_STATUS = "availability_status"
 
 LOG_PRE = "pre_condition"

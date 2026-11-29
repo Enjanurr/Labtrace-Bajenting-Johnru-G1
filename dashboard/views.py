@@ -10,7 +10,6 @@ User = get_user_model()
 ROLE_HOME = {
     User.Role.ADMIN: "dashboard:admin",
     User.Role.INSTRUCTOR: "dashboard:instructor",
-    User.Role.RESEARCHER: "dashboard:researcher",
     User.Role.STUDENT: "dashboard:student",
 }
 
@@ -30,18 +29,13 @@ class AdminDashboardView(RoleRequiredMixin, TemplateView):
         ctx["total_users"] = User.objects.count()
         ctx["student_count"] = User.objects.filter(role=User.Role.STUDENT).count()
         ctx["instructor_count"] = User.objects.filter(role=User.Role.INSTRUCTOR).count()
-        ctx["researcher_count"] = User.objects.filter(role=User.Role.RESEARCHER).count()
+        ctx["admin_count"] = User.objects.filter(role=User.Role.ADMIN).count()
         return ctx
 
 
 class InstructorDashboardView(RoleRequiredMixin, TemplateView):
     template_name = "dashboard/instructor.html"
     allowed_roles = [User.Role.INSTRUCTOR]
-
-
-class ResearcherDashboardView(RoleRequiredMixin, TemplateView):
-    template_name = "dashboard/researcher.html"
-    allowed_roles = [User.Role.RESEARCHER]
 
 
 class StudentDashboardView(RoleRequiredMixin, TemplateView):

@@ -19,7 +19,7 @@ class SeedCommandTests(TestCase):
     def test_creates_all_roles_and_data(self):
         seed()
         roles = set(User.objects.filter(email__startswith="demo.").values_list("role", flat=True))
-        self.assertEqual(roles, {"ADMIN", "INSTRUCTOR", "RESEARCHER", "STUDENT"})
+        self.assertEqual(roles, {"ADMIN", "INSTRUCTOR", "STUDENT"})
         self.assertEqual(LabVisit.objects.filter(check_out_time__isnull=True).count(), 4)
         self.assertEqual(EquipmentLog.objects.filter(returned_at__isnull=True).count(), 2)
         self.assertEqual(

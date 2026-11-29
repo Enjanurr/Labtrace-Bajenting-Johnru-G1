@@ -45,7 +45,16 @@ class ProfileForm(forms.ModelForm):
         return self.cleaned_data["department"].strip()
 
     def clean_institutional_id(self):
-        return self.cleaned_data["institutional_id"].strip()
+        inst_id = self.cleaned_data["institutional_id"].strip()
+        if inst_id:
+            qs = User.objects.filter(institutional_id=inst_id)
+            if self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise ValidationError(
+                    "This institutional ID is already registered to another account."
+                )
+        return inst_id
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()

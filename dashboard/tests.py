@@ -59,7 +59,6 @@ def make_log(visit, asset, returned=False):
 class BaseDashboardTest(TestCase):
     def setUp(self):
         self.student = make_user("student@cit.edu", "STUDENT")
-        self.researcher = make_user("researcher@cit.edu", "RESEARCHER")
         self.instructor = make_user("instructor@cit.edu", "INSTRUCTOR")
         self.admin = make_user("admin@cit.edu", "ADMIN")
         self.alice = make_user("alice@cit.edu", first="Alice")
@@ -67,9 +66,9 @@ class BaseDashboardTest(TestCase):
         self.carol = make_user("carol@cit.edu", first="Carol")
         self.dave = make_user("dave@cit.edu", first="Dave")
 
-    def get(self, name, user=None, **params):
-        if user:
-            self.client.force_login(user)
+    def get(self, name, actor=None, **params):
+        if actor:
+            self.client.force_login(actor)
         return self.client.get(reverse(name), params)
 
 
@@ -82,10 +81,9 @@ class AccessTests(BaseDashboardTest):
             self.assertEqual(r.status_code, 302, name)
             self.assertIn("login", r.url)
 
-    def test_students_and_researchers_forbidden(self):
-        for user in (self.student, self.researcher):
-            for name in self.URLS:
-                self.assertEqual(self.get(name, user).status_code, 403, f"{user.role} {name}")
+    def test_students_forbidden(self):
+        for name in self.URLS:
+            self.assertEqual(self.get(name, self.student).status_code, 403, f"{self.student.role} {name}")
 
     def test_instructor_and_admin_allowed(self):
         for user in (self.instructor, self.admin):
@@ -125,7 +123,10 @@ class CentralDashboardTests(BaseDashboardTest):
         self.assertEqual(borrowers[0]["borrower"], self.alice)
         self.assertEqual(borrowers[0]["asset_name"], "Projector X")
         self.assertContains(r, "Projector X")
-        self.assertNotContains(r, "Returned Cam")   # returned items are not "currently borrowed"
+        body = r.content.decode()
+        borrowers_tbody = body.split('id="borrowers-body"', 1)[1].split("</tbody>", 1)[0]
+        self.assertIn("Projector X", borrowers_tbody)
+        self.assertNotIn("Returned Cam", borrowers_tbody)   # returned items are not "currently borrowed"
 
         counts = {row["status"]: row["count"] for row in r.context["asset_summary"]}
         self.assertEqual(counts, {BORROWED: 1, AVAILABLE: 1})
@@ -192,6 +193,12 @@ class AuditTrailTests(BaseDashboardTest):
         self.assertTrue(events)
         self.assertTrue(all(e["asset"] == "Laptop 1" for e in events))
         self.assertNotIn("Check-in", {e["type"] for e in events})
+
+    def test_filter_by_asset_code(self):
+        events = self.events(asset=self.laptop.asset_code)
+        self.assertTrue(events)
+        self.assertTrue(all(e["asset"] == "Laptop 1" for e in events))
+        self.assertEqual({e["type"] for e in events}, {"Borrowed", "Incident"})
 
     def test_filter_by_incident_status(self):
         events = self.events(incident_status="INVESTIGATION")

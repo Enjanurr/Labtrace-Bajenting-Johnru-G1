@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -12,6 +13,7 @@ User = get_user_model()
 
 class LoginBehaviorTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.user = User.objects.create_user(
             username="labuser",
             email="labuser@cit.edu",
@@ -72,8 +74,52 @@ class LoginBehaviorTests(TestCase):
         self.assertTrue(response.wsgi_request.user.is_authenticated)
         self.assertContains(response, "Logout blocked")
 
+    def test_login_rate_limits_after_five_failed_attempts_and_resets_on_success(self):
+        login_url = reverse("authentication:login")
+        for _ in range(5):
+            r = self.client.post(
+                login_url,
+                {"username": self.user.email, "password": "WrongPassword123!"},
+            )
+            self.assertEqual(r.status_code, 200)
+
+        blocked = self.client.post(
+            login_url,
+            {"username": self.user.email, "password": "SecurePass123!"},
+        )
+        self.assertEqual(blocked.status_code, 429)
+        self.assertIn("Retry-After", blocked.headers)
+        self.assertContains(
+            blocked,
+            "Too many attempts. Please try again in 5 minutes.",
+            status_code=429,
+        )
+        self.assertFalse(blocked.wsgi_request.user.is_authenticated)
+
+        # After cooldown/clear, a valid login clears the failed-attempt counter.
+        cache.clear()
+        for _ in range(3):
+            self.client.post(
+                login_url,
+                {"username": self.user.email, "password": "WrongPassword123!"},
+            )
+        ok = self.client.post(
+            login_url,
+            {"username": self.user.email, "password": "SecurePass123!"},
+        )
+        self.assertEqual(ok.status_code, 302)
+        self.client.logout()
+        for _ in range(5):
+            r = self.client.post(
+                login_url,
+                {"username": self.user.email, "password": "WrongPassword123!"},
+            )
+            self.assertEqual(r.status_code, 200)
+
 
 class RegistrationBehaviorTests(TestCase):
+    def setUp(self):
+        cache.clear()
     def _payload(self, **overrides):
         data = {
             "username": "newuser",
@@ -96,7 +142,6 @@ class RegistrationBehaviorTests(TestCase):
         role_values = [choice[0] for choice in form.fields["role"].choices]
         self.assertEqual(role_values, [User.Role.STUDENT, User.Role.INSTRUCTOR])
         self.assertNotIn(User.Role.ADMIN, role_values)
-        self.assertNotIn(User.Role.RESEARCHER, role_values)
 
     def test_register_student_and_home_routing(self):
         response = self.client.post(
@@ -134,8 +179,8 @@ class RegistrationBehaviorTests(TestCase):
         home_response = self.client.get(reverse("dashboard:home"))
         self.assertRedirects(home_response, reverse("dashboard:instructor"))
 
-    def test_register_rejects_admin_and_researcher_roles(self):
-        for forbidden_role in (User.Role.ADMIN, User.Role.RESEARCHER):
+    def test_register_rejects_admin_and_invalid_roles(self):
+        for forbidden_role in (User.Role.ADMIN, "INVALID_ROLE"):
             response = self.client.post(
                 reverse("authentication:register"),
                 self._payload(
@@ -158,3 +203,29 @@ class RegistrationBehaviorTests(TestCase):
             form.cleaned_data = {"role": forbidden_role}
             with self.assertRaises(ValidationError):
                 form.clean_role()
+
+    def test_register_rate_limits_after_five_attempts(self):
+        register_url = reverse("authentication:register")
+        for idx in range(5):
+            r = self.client.post(
+                register_url,
+                self._payload(
+                    username=f"rluser{idx}",
+                    email=f"rluser{idx}@cit.edu",
+                    password1="short",
+                    password2="short",
+                ),
+            )
+            self.assertEqual(r.status_code, 200)
+
+        blocked = self.client.post(
+            register_url,
+            self._payload(username="rluser6", email="rluser6@cit.edu"),
+        )
+        self.assertEqual(blocked.status_code, 429)
+        self.assertIn("Retry-After", blocked.headers)
+        self.assertContains(
+            blocked,
+            "Too many attempts. Please try again in 5 minutes.",
+            status_code=429,
+        )
