@@ -35,6 +35,18 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
+_render_host = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if _render_host or os.getenv("RENDER"):
+    for _host in (_render_host, ".onrender.com"):
+        if _host and _host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_host)
+    for _origin in (
+        f"https://{_render_host}" if _render_host else "",
+        "https://*.onrender.com",
+    ):
+        if _origin and _origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(_origin)
+
 # --- Production Security (gated by DEBUG so local HTTP keeps working) ---
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=not DEBUG)
