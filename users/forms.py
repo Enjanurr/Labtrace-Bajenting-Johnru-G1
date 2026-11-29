@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.core.exceptions import ValidationError
 
 from authentication.forms import INPUT_CLASSES
@@ -75,3 +76,48 @@ class UserRoleForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("role",)
+
+
+class LabTracePasswordResetForm(PasswordResetForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        email_field = self.fields["email"]
+        email_field.label = "Institutional Email"
+        email_field.help_text = (
+            "We'll send a secure reset link to your registered @cit.edu email."
+        )
+        email_field.widget.attrs.update(
+            {
+                "class": INPUT_CLASSES,
+                "placeholder": "name@cit.edu",
+                "autocomplete": "email",
+                "autofocus": True,
+            }
+        )
+
+    def clean_email(self):
+        return self.cleaned_data["email"].strip().lower()
+
+
+class LabTraceSetPasswordForm(SetPasswordForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].label = "New Password"
+        self.fields["new_password1"].help_text = (
+            "At least 8 characters. Avoid common words or all-numeric passwords."
+        )
+        self.fields["new_password1"].widget.attrs.update(
+            {
+                "class": INPUT_CLASSES,
+                "placeholder": "Create a new password",
+                "autocomplete": "new-password",
+            }
+        )
+        self.fields["new_password2"].label = "Confirm New Password"
+        self.fields["new_password2"].widget.attrs.update(
+            {
+                "class": INPUT_CLASSES,
+                "placeholder": "Confirm your new password",
+                "autocomplete": "new-password",
+            }
+        )

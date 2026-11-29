@@ -2,6 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
 from . import views
+from .forms import LabTracePasswordResetForm, LabTraceSetPasswordForm
 
 app_name = "users"
 
@@ -22,6 +23,7 @@ urlpatterns = [
     path(
         "password-reset/",
         views.RateLimitedPasswordResetView.as_view(
+            form_class=LabTracePasswordResetForm,
             template_name="users/password_reset_form.html",
             email_template_name="users/password_reset_email.txt",
             subject_template_name="users/password_reset_subject.txt",
@@ -39,6 +41,7 @@ urlpatterns = [
     path(
         "password-reset/confirm/<uidb64>/<token>/",
         auth_views.PasswordResetConfirmView.as_view(
+            form_class=LabTraceSetPasswordForm,
             template_name="users/password_reset_confirm.html",
             success_url=reverse_lazy("users:password_reset_complete"),
         ),

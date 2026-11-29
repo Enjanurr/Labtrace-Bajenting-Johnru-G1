@@ -1,8 +1,14 @@
+import json
+from unittest.mock import MagicMock, patch
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+
+from labtrace.email_backends import BrevoHTTPSEmailBackend
 
 User = get_user_model()
 
@@ -188,3 +194,40 @@ class ProfileBehaviorTests(TestCase):
             "Too many attempts. Please try again in 5 minutes.",
             status_code=429,
         )
+
+
+class BrevoEmailBackendTests(SimpleTestCase):
+    @override_settings(
+        BREVO_API_KEY="xkeysib-test-key",
+        EMAIL_TIMEOUT=7,
+        DEFAULT_FROM_EMAIL="LabTrace <noreply@cit.edu>",
+    )
+    @patch("urllib.request.urlopen")
+    def test_brevo_https_email_backend_sends_expected_payload(self, mock_urlopen):
+        mock_resp = MagicMock()
+        mock_resp.status = 201
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+        msg = EmailMultiAlternatives(
+            subject="Reset password",
+            body="Click the link to reset.",
+            from_email="LabTrace <noreply@cit.edu>",
+            to=["johnru.bajenting@cit.edu"],
+        )
+        msg.attach_alternative("<p>Click the link</p>", "text/html")
+
+        sent = BrevoHTTPSEmailBackend().send_messages([msg])
+
+        self.assertEqual(sent, 1)
+        mock_urlopen.assert_called_once()
+        req, kwargs = mock_urlopen.call_args[0][0], mock_urlopen.call_args[1]
+        self.assertEqual(req.full_url, "https://api.brevo.com/v3/smtp/email")
+        self.assertEqual(kwargs["timeout"], 7)
+        headers = {k.lower(): v for k, v in req.header_items()}
+        self.assertEqual(headers["api-key"], "xkeysib-test-key")
+        body = json.loads(req.data.decode("utf-8"))
+        self.assertEqual(body["sender"], {"email": "noreply@cit.edu", "name": "LabTrace"})
+        self.assertEqual(body["to"], [{"email": "johnru.bajenting@cit.edu"}])
+        self.assertEqual(body["subject"], "Reset password")
+        self.assertEqual(body["textContent"], "Click the link to reset.")
+        self.assertEqual(body["htmlContent"], "<p>Click the link</p>")

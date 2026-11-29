@@ -157,20 +157,27 @@ LOGIN_URL = "authentication:login"
 LOGIN_REDIRECT_URL = "dashboard:home"
 LOGOUT_REDIRECT_URL = "authentication:login"
 
-# --- Email (SMTP in production / when EMAIL_HOST set; filebased offline) -
+# --- Email (Brevo HTTPS API -> SMTP -> console prod fallback -> filebased dev) -
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
 EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_USE_TLS = _env_bool("EMAIL_USE_TLS", default=True)
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "labtrace@localhost")
 EMAIL_FILE_PATH = BASE_DIR / "sent_emails"
-EMAIL_BACKEND = os.getenv(
-    "EMAIL_BACKEND",
-    "django.core.mail.backends.smtp.EmailBackend"
-    if (EMAIL_HOST or not DEBUG)
-    else "django.core.mail.backends.filebased.EmailBackend",
-)
+
+if os.getenv("EMAIL_BACKEND", "").strip():
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND").strip()
+elif BREVO_API_KEY:
+    EMAIL_BACKEND = "labtrace.email_backends.BrevoHTTPSEmailBackend"
+elif EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+elif not DEBUG:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
 
 # --- Internationalization ----------------------------------------------
 LANGUAGE_CODE = "en-us"
