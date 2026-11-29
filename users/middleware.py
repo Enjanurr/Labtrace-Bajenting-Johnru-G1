@@ -24,7 +24,7 @@ ROLE_RULES = [
     ("/visits/active/", {INSTRUCTOR, ADMIN}),
     ("/incidents/audit/", {INSTRUCTOR, ADMIN}),
     ("/incidents/manage/", {INSTRUCTOR, ADMIN}),
-     ("/equipment/manage/", {INSTRUCTOR, ADMIN}),
+    ("/equipment/manage/", {ADMIN}),
 ]
 
 
@@ -46,7 +46,11 @@ class RoleBasedAccessMiddleware:
             return redirect_to_login(request.get_full_path())
 
         for prefix, roles in ROLE_RULES:
-            if path.startswith(prefix) and request.user.role not in roles:
+            if (
+                path.startswith(prefix)
+                and not request.user.is_superuser
+                and request.user.role not in roles
+            ):
                 return forbidden_response(request)
 
         return self.get_response(request)
