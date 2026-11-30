@@ -6,8 +6,10 @@
         {{ v.user.first_name|first|default:v.user.username|first|upper }}
       </div>
       <div>
-        <div class="font-semibold text-slate-900 leading-tight">{{ v.user.username }}</div>
-        <div class="text-xs text-slate-500">{{ v.user.get_full_name|default:"—" }}</div>
+        <div class="font-semibold text-slate-900 leading-tight">{{ v.user.get_full_name|default:v.user.username }}</div>
+        <div class="text-xs text-slate-500">
+          {{ v.user.username }}{% if v.user.institutional_id %} &middot; <span class="font-mono">ID: {{ v.user.institutional_id }}</span>{% endif %}
+        </div>
       </div>
     </div>
   </td>

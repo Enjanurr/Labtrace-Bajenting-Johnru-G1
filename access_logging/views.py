@@ -9,7 +9,7 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
 
 from authentication.models import User
-from equipment.models import Room
+from equipment.models import CONDITION_CHOICES, EquipmentLog, Room
 from users.decorators import is_ajax, role_required
 
 from .forms import CheckInForm
@@ -110,7 +110,7 @@ def my_visits_view(request):
 
 @role_required(*STAFF_ROLES)
 def active_visits_view(request):
-    location = request.GET.get("location", "")
+    location = (request.GET.get("room") or request.GET.get("location") or "").strip()
     qs = LabVisit.objects.filter(status=LabVisit.Status.ACTIVE).select_related(
         "user", "room"
     )
@@ -144,9 +144,20 @@ def active_visits_view(request):
             }
         )
 
+    loans_qs = EquipmentLog.objects.filter(
+        returned_at__isnull=True
+    ).select_related("asset", "asset__room", "visit", "visit__user", "visit__room")
+    if selected_room:
+        loans_qs = loans_qs.filter(
+            Q(asset__room=selected_room)
+            | Q(visit__room=selected_room)
+            | Q(visit__room__isnull=True, visit__lab_location=selected_room.name)
+        )
+    active_loans = list(loans_qs.order_by("-borrowed_at"))
+
     occupancy = (
         LabVisit.objects.filter(status=LabVisit.Status.ACTIVE)
-        .values("lab_location", "room__building")
+        .values("room_id", "lab_location", "room__building")
         .annotate(n=Count("id"))
         .order_by("lab_location")
     )
@@ -158,5 +169,8 @@ def active_visits_view(request):
             "occupancy": occupancy,
             "locations": active_rooms(),
             "location": str(selected_room.pk) if selected_room else "",
+            "selected_room": selected_room,
+            "active_loans": active_loans,
+            "condition_choices": CONDITION_CHOICES,
         },
     )

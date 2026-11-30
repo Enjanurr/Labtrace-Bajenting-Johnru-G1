@@ -2,32 +2,36 @@ import json
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
 from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase, override_settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from labtrace.email_backends import BrevoHTTPSEmailBackend
 
 User = get_user_model()
 
 
-class PasswordResetRoutingTests(SimpleTestCase):
-    def setUp(self):
-        cache.clear()
-
-    def test_login_page_links_to_reset_form(self):
+class PasswordResetRemovedTests(SimpleTestCase):
+    def test_login_page_does_not_link_to_password_reset(self):
         response = self.client.get("/accounts/login/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'href="/users/password-reset/"')
+        self.assertNotContains(response, "password-reset")
+        self.assertNotContains(response, "Forgot password")
 
-    def test_reset_form_is_available_without_authentication(self):
-        response = self.client.get("/users/password-reset/")
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Reset your password")
+    def test_password_reset_routes_not_registered(self):
+        with self.assertRaises(NoReverseMatch):
+            reverse("users:password_reset")
+        with self.assertRaises(NoReverseMatch):
+            reverse("users:password_reset_done")
+        with self.assertRaises(NoReverseMatch):
+            reverse(
+                "users:password_reset_confirm",
+                kwargs={"uidb64": "MQ", "token": "test-token"},
+            )
+        with self.assertRaises(NoReverseMatch):
+            reverse("users:password_reset_complete")
 
 
 class UserManagementRoutingTests(SimpleTestCase):
@@ -178,22 +182,9 @@ class ProfileBehaviorTests(TestCase):
                 institutional_id="STU-99999",
             )
 
-    def test_password_reset_rate_limits_after_five_attempts(self):
-        cache.clear()
-        self.client.logout()
-        url = reverse("users:password_reset")
-        for _ in range(5):
-            r = self.client.post(url, {"email": "nobody@cit.edu"})
-            self.assertEqual(r.status_code, 302)
-
-        blocked = self.client.post(url, {"email": "nobody@cit.edu"})
-        self.assertEqual(blocked.status_code, 429)
-        self.assertIn("Retry-After", blocked.headers)
-        self.assertContains(
-            blocked,
-            "Too many attempts. Please try again in 5 minutes.",
-            status_code=429,
-        )
+    def test_password_reset_url_returns_404_when_authenticated(self):
+        response = self.client.get("/users/password-reset/")
+        self.assertEqual(response.status_code, 404)
 
 
 class BrevoEmailBackendTests(SimpleTestCase):

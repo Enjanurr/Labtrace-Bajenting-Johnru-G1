@@ -30,27 +30,27 @@
 
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="building-filter" class="mb-1 block text-sm font-medium text-slate-700">Building</label>
+        <label for="building-filter" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">Building</label>
         <select id="building-filter"
-                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-soft-xs transition-colors duration-150 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
           <option value="">All Buildings</option>
           {% for b in buildings %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
         </select>
       </div>
 
       <div>
-        <label for="room-search" class="mb-1 block text-sm font-medium text-slate-700">Search Room</label>
+        <label for="room-search" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">Search Room</label>
         <input id="room-search" type="search" autocomplete="off"
                placeholder="Name, prefix, or type"
-               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200">
-        <p class="mt-1 text-xs text-slate-500">Search by room name, code, or lab type.</p>
+               class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-soft-xs transition-colors duration-150 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+        <p class="mt-1.5 text-xs text-slate-500">Search by room name, code, or lab type.</p>
       </div>
     </div>
 
     <div>
-      <label for="id_room" class="mb-1 block text-sm font-medium text-slate-700">Lab Location <span class="text-rose-600">*</span></label>
+      <label for="id_room" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">Lab Location <span class="text-rose-500">*</span></label>
       <select name="room" id="id_room" data-selected="{{ selected_room }}"
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-soft-xs transition-colors duration-150 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
         <option value="">Select a room</option>
         {% for room in form.room.field.queryset %}
         <option value="{{ room.pk }}" {% if room.pk|stringformat:"s" == selected_room %}selected{% endif %}>
@@ -58,24 +58,24 @@
         </option>
         {% endfor %}
       </select>
-      <p id="room-empty" class="mt-1 hidden text-sm text-amber-700" role="status">No matching active rooms found.</p>
-      <p id="room-count" class="mt-1 text-xs text-slate-500" aria-live="polite"></p>
-      {% for e in form.room.errors %}<p class="mt-1 text-sm text-rose-600">{{ e }}</p>{% endfor %}
+      <p id="room-empty" class="mt-1.5 hidden text-xs font-medium text-amber-700" role="status">No matching active rooms found.</p>
+      <p id="room-count" class="mt-1.5 text-xs text-slate-500" aria-live="polite"></p>
+      {% for e in form.room.errors %}<p class="mt-1.5 text-xs font-medium text-rose-600">{{ e }}</p>{% endfor %}
     </div>
 
     <div>
-      <label for="{{ form.purpose.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Purpose</label>
+      <label for="{{ form.purpose.id_for_label }}" class="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700">Purpose</label>
       {{ form.purpose }}
-      {% for e in form.purpose.errors %}<p class="mt-1 text-sm text-rose-600">{{ e }}</p>{% endfor %}
+      {% for e in form.purpose.errors %}<p class="mt-1.5 text-xs font-medium text-rose-600">{{ e }}</p>{% endfor %}
     </div>
 
-    <div class="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row">
+    <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row">
       <a href="{% url 'access_logging:my_visits' %}"
-         class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-all duration-150 hover:text-purple-600 hover:drop-shadow-[0_0_8px_rgba(147,51,234,0.5)] active:border-slate-200 active:bg-slate-100 active:text-slate-800">
+         class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50 hover:text-slate-900">
         Cancel
       </a>
       <button type="submit"
-              class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft-sm shadow-indigo-600/20 transition-all duration-150 hover:text-purple-200 hover:drop-shadow-[0_0_8px_rgba(147,51,234,0.5)] active:scale-[0.99] active:border active:border-slate-200 active:bg-slate-100 active:text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:flex-1">
+              class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft-sm shadow-indigo-600/20 transition-all duration-150 hover:bg-indigo-700 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-indigo-500/20 sm:flex-1">
         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
           <polyline points="10 17 15 12 10 7"/>

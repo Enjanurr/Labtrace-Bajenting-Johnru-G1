@@ -229,3 +229,33 @@ class RegistrationBehaviorTests(TestCase):
             "Too many attempts. Please try again in 5 minutes.",
             status_code=429,
         )
+
+
+class LandingPageTests(TestCase):
+    def test_anonymous_root_renders_landing_page_without_researcher(self):
+        response = self.client.get(reverse("landing"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "landing.html")
+        self.assertContains(response, reverse("authentication:login"))
+        self.assertContains(response, reverse("authentication:register"))
+        self.assertContains(response, "Student")
+        self.assertContains(response, "Instructor")
+        self.assertContains(response, "Admin")
+        self.assertNotContains(response, "Researcher", html=False)
+
+    def test_authenticated_root_redirects_to_dashboard_home(self):
+        user = User.objects.create_user(
+            username="landinguser",
+            email="landinguser@cit.edu",
+            password="SecurePass123!",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("landing"))
+
+        self.assertRedirects(
+            response,
+            reverse("dashboard:home"),
+            fetch_redirect_response=False,
+        )

@@ -14,7 +14,6 @@ EXEMPT_PREFIXES = (
     "/admin/",  # Django admin has its own login + is_staff check
     "/accounts/login/",
     "/accounts/register/",
-    "/users/password-reset/",
 )
 
 # (path prefix, roles allowed). Add rules here as new apps get built.
@@ -37,7 +36,7 @@ class RoleBasedAccessMiddleware:
     def __call__(self, request):
         path = request.path_info
 
-        if path.startswith(EXEMPT_PREFIXES):
+        if path == "/" or path.startswith(EXEMPT_PREFIXES):
             return self.get_response(request)
 
         if not request.user.is_authenticated:

@@ -8,6 +8,7 @@ urlpatterns = [
     path("", views.inventory_view, name="inventory"),
     path("borrow/", views.borrow_view, name="borrow"),
     path("logs/<int:pk>/return/", views.return_view, name="return"),
+    path("logs/<int:pk>/instructor-return/", views.instructor_return_view, name="instructor_return"),
     path("mine/", views.my_equipment_view, name="mine"),
     # Admin only (middleware rule: /equipment/manage/)
     path("manage/new/", views.asset_form_view, name="asset_new"),

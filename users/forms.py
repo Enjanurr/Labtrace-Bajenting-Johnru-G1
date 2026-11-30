@@ -1,10 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import (
-    PasswordChangeForm,
-    PasswordResetForm,
-    SetPasswordForm,
-)
+from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
 
 from authentication.forms import INPUT_CLASSES
@@ -82,27 +78,6 @@ class UserRoleForm(forms.ModelForm):
         fields = ("role",)
 
 
-class LabTracePasswordResetForm(PasswordResetForm):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        email_field = self.fields["email"]
-        email_field.label = "Institutional Email"
-        email_field.help_text = (
-            "We'll send a secure reset link to your registered @cit.edu email."
-        )
-        email_field.widget.attrs.update(
-            {
-                "class": INPUT_CLASSES,
-                "placeholder": "name@cit.edu",
-                "autocomplete": "email",
-                "autofocus": True,
-            }
-        )
-
-    def clean_email(self):
-        return self.cleaned_data["email"].strip().lower()
-
-
 def _style_new_password_fields(fields):
     fields["new_password1"].label = "New Password"
     fields["new_password1"].help_text = (
@@ -123,12 +98,6 @@ def _style_new_password_fields(fields):
             "autocomplete": "new-password",
         }
     )
-
-
-class LabTraceSetPasswordForm(SetPasswordForm):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        _style_new_password_fields(self.fields)
 
 
 class LabTracePasswordChangeForm(PasswordChangeForm):

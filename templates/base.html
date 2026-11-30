@@ -38,9 +38,11 @@
         }
     </script>
     <style>
+        html { scroll-behavior: smooth; }
         body { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
         code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
         [x-cloak] { display: none !important; }
+        :focus-visible { outline: 2px solid rgba(79, 70, 229, 0.45); outline-offset: 2px; }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
@@ -74,8 +76,8 @@
             <nav aria-label="Main navigation" class="hidden lg:flex flex-1 items-center justify-center gap-1.5 text-sm font-medium px-4">
                 <!-- Item 1: Dashboard -->
                 <a href="{% url 'dashboard:home' %}" 
-                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all duration-150 {% if request.resolver_match.view_name == 'dashboard:home' %}bg-indigo-50/80 text-indigo-700 font-semibold{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}"
-                   {% if request.resolver_match.view_name == 'dashboard:home' %}aria-current="page"{% endif %}>
+                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all duration-150 {% if request.resolver_match.view_name == 'dashboard:home' or request.resolver_match.view_name == 'dashboard:student' or request.resolver_match.view_name == 'dashboard:instructor' or request.resolver_match.view_name == 'dashboard:admin' %}bg-indigo-50/80 text-indigo-700 font-semibold{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}"
+                   {% if request.resolver_match.view_name == 'dashboard:home' or request.resolver_match.view_name == 'dashboard:student' or request.resolver_match.view_name == 'dashboard:instructor' or request.resolver_match.view_name == 'dashboard:admin' %}aria-current="page"{% endif %}>
                     <svg class="h-4 w-4 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
                     Dashboard
                 </a>
@@ -137,13 +139,30 @@
                             Incidents
                         </a>
 
-                        {% if user.is_staff_role or user.role == "INSTRUCTOR" or user.role == "ADMIN" or user.is_admin_role %}
+                        {% if user.is_instructor %}
+                        <div class="my-1 border-t border-slate-100"></div>
+                        <div class="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Room Monitoring
+                        </div>
+                        <a href="{% url 'access_logging:active' %}"
+                           class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-colors {% if request.resolver_match.view_name == 'access_logging:active' %}bg-indigo-50/80 text-indigo-700 font-semibold{% else %}text-slate-700 hover:bg-slate-100 hover:text-indigo-600{% endif %}"
+                           {% if request.resolver_match.view_name == 'access_logging:active' %}aria-current="page"{% endif %}>
+                            <div class="flex items-center gap-2.5">
+                                <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                <span>Room Monitor</span>
+                            </div>
+                            <span class="relative flex h-2 w-2">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                            </span>
+                        </a>
+                        {% endif %}
+
+                        {% if user.is_superuser or user.is_admin_role %}
                         <div class="my-1 border-t border-slate-100"></div>
                         <div class="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                             Staff &amp; Administration
                         </div>
-                        {% endif %}
-                        {% if user.is_superuser or user.role == "ADMIN" %}
                         <a href="{% url 'equipment:room_list' %}"
                            class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors {% if request.resolver_match.view_name == 'equipment:room_list' or request.resolver_match.view_name == 'equipment:room_edit' %}bg-indigo-50/80 text-indigo-700 font-semibold{% else %}text-slate-700 hover:bg-slate-100 hover:text-indigo-600{% endif %}">
                             <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -164,9 +183,6 @@
                             </svg>
                             Add Room
                         </a>
-                        {% endif %}
-
-                        {% if user.is_staff_role %}
                         <a href="{% url 'access_logging:active' %}" 
                            class="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-colors {% if request.resolver_match.view_name == 'access_logging:active' %}bg-indigo-50/80 text-indigo-700 font-semibold{% else %}text-slate-700 hover:bg-slate-100 hover:text-indigo-600{% endif %}">
                             <div class="flex items-center gap-2.5">
@@ -178,9 +194,6 @@
                                 <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                             </span>
                         </a>
-                        {% endif %}
-
-                        {% if user.role == "INSTRUCTOR" or user.role == "ADMIN" %}
                         <a href="{% url 'dashboard:central' %}" 
                            class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors {% if request.resolver_match.view_name == 'dashboard:central' %}bg-indigo-50/80 text-indigo-700 font-semibold{% else %}text-slate-700 hover:bg-slate-100 hover:text-indigo-600{% endif %}">
                             <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
@@ -191,9 +204,6 @@
                             <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                             Audit Trail
                         </a>
-                        {% endif %}
-
-                        {% if user.is_admin_role %}
                         <a href="{% url 'users:manage_list' %}" 
                            class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors {% if request.resolver_match.view_name == 'users:manage_list' %}bg-indigo-50/80 text-indigo-700 font-semibold{% else %}text-slate-700 hover:bg-slate-100 hover:text-indigo-600{% endif %}">
                             <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
@@ -256,7 +266,14 @@
                                 <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                                 Change Password
                             </a>
-                            {% if user.is_admin_role %}
+                            {% if user.is_instructor %}
+                            <div class="my-1 border-t border-slate-100"></div>
+                            <a href="{% url 'access_logging:active' %}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">
+                                <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                Room Monitor
+                            </a>
+                            {% endif %}
+                            {% if user.is_superuser or user.is_admin_role %}
                             <div class="my-1 border-t border-slate-100"></div>
                             <a href="{% url 'users:manage_list' %}" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">
                                 <svg class="h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
@@ -303,7 +320,7 @@
         <!-- Mobile Drawer Menu -->
         <div id="mobile-menu" class="hidden lg:hidden border-t border-slate-200/80 bg-white px-4 py-4 sm:px-6 shadow-soft-lg">
             <div class="grid grid-cols-2 gap-2 text-sm font-medium">
-                <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'dashboard:home' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}">
+                <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'dashboard:home' or request.resolver_match.view_name == 'dashboard:student' or request.resolver_match.view_name == 'dashboard:instructor' or request.resolver_match.view_name == 'dashboard:admin' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}">
                     Dashboard
                 </a>
                 <a href="{% url 'access_logging:check_in' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'access_logging:check_in' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}">
@@ -321,20 +338,23 @@
                 <a href="{% url 'incidents:list' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'incidents:list' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}">
                     Incidents
                 </a>
-                {% if user.is_staff_role %}
+                {% if user.is_instructor %}
+                <a href="{% url 'access_logging:active' %}"
+                   class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'access_logging:active' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}"
+                   {% if request.resolver_match.view_name == 'access_logging:active' %}aria-current="page"{% endif %}>
+                    Room Monitor
+                </a>
+                {% endif %}
+                {% if user.is_superuser or user.is_admin_role %}
                 <a href="{% url 'access_logging:active' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'access_logging:active' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}">
                     Active Visits
                 </a>
-                {% endif %}
-                {% if user.role == "INSTRUCTOR" or user.role == "ADMIN" %}
                 <a href="{% url 'dashboard:central' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'dashboard:central' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}">
                     Central Dashboard
                 </a>
                 <a href="{% url 'dashboard:audit' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'dashboard:audit' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}">
                     Audit Trail
                 </a>
-                {% endif %}
-                {% if user.is_admin_role %}
                 <a href="{% url 'users:manage_list' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100 {% if request.resolver_match.view_name == 'users:manage_list' %}bg-indigo-50 text-indigo-700 font-semibold{% endif %}">
                     User Management
                 </a>
@@ -354,10 +374,76 @@
             </div>
         </div>
     </header>
+    {% else %}
+    <!-- Public Pre-Login Navigation -->
+    <header class="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md shadow-soft-xs">
+        <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+            <a href="{% url 'landing' %}" class="group flex items-center gap-2.5 text-slate-900 transition focus:outline-none">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-700 to-blue-600 text-white shadow-soft-sm shadow-indigo-500/25 transition-transform duration-200 group-hover:scale-105">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10 2v7.31"></path>
+                        <path d="M14 9.3V1.99"></path>
+                        <path d="M8.5 2h7"></path>
+                        <path d="M14 9.3a6.5 6.5 0 1 1-4 0"></path>
+                        <path d="M5.52 16h12.96"></path>
+                    </svg>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-base font-extrabold tracking-tight text-slate-900 group-hover:text-indigo-600 transition-colors">LabTrace</span>
+                    <span class="-mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Laboratory Operations</span>
+                </div>
+            </a>
+
+            <nav aria-label="Public navigation" class="hidden md:flex items-center gap-1 text-sm font-medium">
+                <a href="{% url 'landing' %}#features" class="rounded-lg px-3 py-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">Features</a>
+                <a href="{% url 'landing' %}#roles" class="rounded-lg px-3 py-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">Roles</a>
+                <a href="{% url 'landing' %}#workflow" class="rounded-lg px-3 py-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900">Workflow</a>
+            </nav>
+
+            <div class="flex items-center gap-2.5">
+                <a href="{% url 'authentication:login' %}"
+                   class="hidden sm:inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-soft-xs transition-all duration-150 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900">
+                    Sign In
+                </a>
+                <a href="{% url 'authentication:register' %}"
+                   class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-soft-sm shadow-indigo-600/20 transition-all duration-150 hover:bg-indigo-700 active:scale-[0.99]">
+                    <span>Get Started</span>
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </a>
+                <button type="button"
+                        id="public-mobile-menu-button"
+                        aria-label="Toggle public navigation"
+                        aria-expanded="false"
+                        class="md:hidden inline-flex items-center justify-center rounded-xl p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none">
+                    <svg class="h-5 w-5" id="public-hamburger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="3" y1="12" x2="21" y2="12"/>
+                        <line x1="3" y1="6" x2="21" y2="6"/>
+                        <line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                    <svg class="h-5 w-5 hidden" id="public-close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div id="public-mobile-menu" class="hidden md:hidden border-t border-slate-200/80 bg-white px-4 py-4 sm:px-6 shadow-soft-lg">
+            <div class="flex flex-col gap-1.5 text-sm font-medium">
+                <a href="{% url 'landing' %}#features" class="rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100">Features</a>
+                <a href="{% url 'landing' %}#roles" class="rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100">Roles</a>
+                <a href="{% url 'landing' %}#workflow" class="rounded-lg px-3 py-2 text-slate-700 hover:bg-slate-100">Workflow</a>
+                <div class="mt-2 flex items-center gap-2 border-t border-slate-100 pt-3">
+                    <a href="{% url 'authentication:login' %}" class="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-center text-xs font-semibold text-slate-700 hover:bg-slate-50">Sign In</a>
+                    <a href="{% url 'authentication:register' %}" class="flex-1 rounded-xl bg-indigo-600 px-4 py-2 text-center text-xs font-semibold text-white hover:bg-indigo-700">Get Started</a>
+                </div>
+            </div>
+        </div>
+    </header>
     {% endif %}
 
     <!-- Main Content Container -->
-    <main class="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+    <main class="{% block main_class %}mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:px-8{% endblock %}">
 
         <!-- AJAX Inline Flash Container -->
         <div id="ajax-flash" class="mx-auto mb-6 max-w-xl space-y-2.5"></div>
@@ -403,10 +489,10 @@
                 <span class="flex h-2 w-2 rounded-full bg-emerald-500"></span>
                 <span class="font-medium text-slate-700">LabTrace Platform</span>
                 <span class="text-slate-300">&middot;</span>
-                <span>Offline Laboratory Operations &amp; Asset Management</span>
+                <span>Laboratory Operations &amp; Asset Accountability</span>
             </div>
             <div class="flex items-center gap-4 text-slate-400">
-                <span>Secure Local Storage</span>
+                <span>Role-Based Access</span>
                 <span>&middot;</span>
                 <span>Strict Access Logging</span>
             </div>
@@ -515,6 +601,21 @@
                         hamburgerIcon.classList.remove('hidden');
                         closeIcon.classList.add('hidden');
                     }
+                });
+            }
+
+            // Public mobile hamburger menu toggle
+            var pubMobileBtn = document.getElementById('public-mobile-menu-button');
+            var pubMobileMenu = document.getElementById('public-mobile-menu');
+            var pubHamburger = document.getElementById('public-hamburger-icon');
+            var pubClose = document.getElementById('public-close-icon');
+            if (pubMobileBtn && pubMobileMenu) {
+                pubMobileBtn.addEventListener('click', function () {
+                    var isHidden = pubMobileMenu.classList.contains('hidden');
+                    pubMobileMenu.classList.toggle('hidden', !isHidden);
+                    pubMobileBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+                    if (pubHamburger) pubHamburger.classList.toggle('hidden', isHidden);
+                    if (pubClose) pubClose.classList.toggle('hidden', !isHidden);
                 });
             }
         });

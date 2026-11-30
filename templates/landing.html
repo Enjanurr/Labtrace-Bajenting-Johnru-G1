@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}Laboratory Access & Equipment Accountability{% endblock %}
+{% block main_class %}w-full flex-1{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-indigo-50/70 via-white to-slate-50">
+  <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+    <div class="grid items-center gap-12 lg:grid-cols-12">
+
+      <!-- Left: Value Proposition & CTAs -->
+      <div class="lg:col-span-6">
+        <span class="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
+          <span class="h-1.5 w-1.5 rounded-full bg-indigo-600"></span>
+          Campus Laboratory Accountability
+        </span>
+
+        <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-[1.12]">
+          Track lab access, equipment loans, and incidents in one place.
+        </h1>
+
+        <p class="mt-4 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
+          LabTrace replaces manual paper logbooks with structured laboratory check-ins, room-scoped equipment borrowing, and traceable incident reporting for academic labs.
+        </p>
+
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <a href="{% url 'authentication:register' %}"
+             class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-soft-md shadow-indigo-600/20 transition-all duration-150 hover:bg-indigo-700 active:scale-[0.99]">
+            <span>Get Started</span>
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          <a href="{% url 'authentication:login' %}"
+             class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-soft-xs transition-all duration-150 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900">
+            Sign In
+          </a>
+        </div>
+
+        <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-slate-500">
+          <span class="inline-flex items-center gap-1.5">
+            <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+            Room-Scoped Inventory
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+            Structured Condition Checks
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <svg class="h-4 w-4 text-emerald-600" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+            Full Audit Trail
+          </span>
+        </div>
+      </div>
+
+      <!-- Right: Workspace Preview Card -->
+      <div class="lg:col-span-6">
+        <div class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-soft-xl sm:p-6">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div class="flex items-center gap-2.5">
+              <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-600 text-white shadow-soft-xs">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg>
+              </div>
+              <div>
+                <p class="text-xs font-bold text-slate-900">Session Snapshot</p>
+                <p class="text-[11px] text-slate-400">Room-scoped access &amp; gear tracking</p>
+              </div>
+            </div>
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+              Active Session
+            </span>
+          </div>
+
+          <!-- Active Visit Preview -->
+          <div class="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Checked-In Room</p>
+                <p class="mt-0.5 text-sm font-bold text-slate-900">Computer Lab 1 &middot; <span class="font-mono text-xs font-semibold text-indigo-700">NGE</span></p>
+              </div>
+              <span class="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 border border-indigo-100 shadow-soft-xs">Class Session</span>
+            </div>
+          </div>
+
+          <!-- Borrowed Equipment Preview -->
+          <div class="mt-4 space-y-2.5">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Borrowed Hardware</p>
+            <div class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5">
+              <div class="flex items-center gap-3">
+                <span class="rounded-lg bg-indigo-50 px-2 py-1 font-mono text-xs font-bold text-indigo-700">CL1-004</span>
+                <div>
+                  <p class="text-xs font-semibold text-slate-900">Digital Oscilloscope</p>
+                  <p class="text-[11px] text-slate-400">Pre-condition: Good</p>
+                </div>
+              </div>
+              <span class="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/15">Borrowed</span>
+            </div>
+            <div class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5">
+              <div class="flex items-center gap-3">
+                <span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-700">CL1-011</span>
+                <div>
+                  <p class="text-xs font-semibold text-slate-900">Fluke Multimeter</p>
+                  <p class="text-[11px] text-slate-400">Returned &middot; Post-condition: Good</p>
+                </div>
+              </div>
+              <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/15">Available</span>
+            </div>
+          </div>
+
+          <!-- Recent Audit Bar -->
+          <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3.5 text-[11px] text-slate-500">
+            <span>Checkout blocked until open loans are returned</span>
+            <span class="font-mono font-semibold text-indigo-600">Audit Logged</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- Core Capabilities -->
+<section id="features" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+  <div class="max-w-2xl">
+    <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Core Capabilities</span>
+    <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+      Everything needed for accountable lab operations
+    </h2>
+    <p class="mt-2 text-sm text-slate-500">
+      Every check-in, equipment loan, and incident transition is recorded consistently with server-side validation.
+    </p>
+  </div>
+
+  <div class="mt-8 grid gap-6 md:grid-cols-3">
+    <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-soft-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft-md">
+      <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+      </div>
+      <h3 class="mt-4 text-base font-bold text-slate-900">Laboratory Access Logging</h3>
+      <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+        Search active rooms by building and lab type, enforce one active visit per user, and prevent check-out while borrowed items remain open.
+      </p>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-soft-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft-md">
+      <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+      </div>
+      <h3 class="mt-4 text-base font-bold text-slate-900">Equipment &amp; Condition Tracking</h3>
+      <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+        Scope borrowing to the user's checked-in room and record structured pre- and post-use conditions (Good, Damaged, Malfunctioning, Missing).
+      </p>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-soft-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-soft-md">
+      <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+      <h3 class="mt-4 text-base font-bold text-slate-900">Incident Desk &amp; Audit Trail</h3>
+      <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+        Route defective returns straight into structured incident tickets and inspect chronological visit, loan, and status-change logs.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- Built for Every Role -->
+<section id="roles" class="border-y border-slate-200/80 bg-white">
+  <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+    <div class="max-w-2xl">
+      <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Role-Based Workspaces</span>
+      <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+        Built for Student, Instructor, and Admin workflows
+      </h2>
+      <p class="mt-2 text-sm text-slate-500">
+        Students and Instructors self-register with an institutional <span class="font-mono text-xs font-semibold text-slate-700">@cit.edu</span> email; Admin accounts are managed centrally.
+      </p>
+    </div>
+
+    <div class="mt-8 grid gap-6 md:grid-cols-3">
+      <!-- Student -->
+      <div class="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-6 shadow-soft-xs">
+        <span class="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-600/15">
+          Student
+        </span>
+        <h3 class="mt-3 text-base font-bold text-slate-900">Lab Sessions &amp; Borrowing</h3>
+        <ul class="mt-3 space-y-2 text-xs text-slate-600">
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500"></span>
+            Check in to active laboratory rooms and track visit duration
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500"></span>
+            Borrow room-scoped equipment and log return condition
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500"></span>
+            Submit and track personal incident reports
+          </li>
+        </ul>
+      </div>
+
+      <!-- Instructor -->
+      <div class="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-6 shadow-soft-xs">
+        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/15">
+          Instructor
+        </span>
+        <h3 class="mt-3 text-base font-bold text-slate-900">Supervision &amp; Incidents</h3>
+        <ul class="mt-3 space-y-2 text-xs text-slate-600">
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+            Monitor live room occupancy and force check-out overdue visits
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+            Monitor student equipment circulation and room inventory
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+            Investigate, update, and resolve reported incidents
+          </li>
+        </ul>
+      </div>
+
+      <!-- Admin -->
+      <div class="rounded-2xl border border-slate-200/90 bg-slate-50/60 p-6 shadow-soft-xs">
+        <span class="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/15">
+          Admin
+        </span>
+        <h3 class="mt-3 text-base font-bold text-slate-900">Catalog &amp; Access Control</h3>
+        <ul class="mt-3 space-y-2 text-xs text-slate-600">
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
+            Manage laboratory rooms, buildings, and equipment inventory
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
+            Assign user roles and activate or deactivate accounts
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500"></span>
+            Full visibility across Central Telemetry, visits, loans, and audits
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3-Step Workflow -->
+<section id="workflow" class="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8">
+  <div class="max-w-2xl">
+    <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Standard Workflow</span>
+    <h2 class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+      Three steps from check-in to sign-out
+    </h2>
+  </div>
+
+  <div class="mt-8 grid gap-6 md:grid-cols-3">
+    <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-soft-sm">
+      <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-bold text-white">01</span>
+      <h3 class="mt-4 text-base font-bold text-slate-900">Check In to a Room</h3>
+      <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+        Select your campus building, laboratory room, and visit purpose to start a tracked active session.
+      </p>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-soft-sm">
+      <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-bold text-white">02</span>
+      <h3 class="mt-4 text-base font-bold text-slate-900">Borrow &amp; Log Condition</h3>
+      <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+        Pick available equipment assigned to your checked-in room and verify its pre-borrow condition via dropdown.
+      </p>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-soft-sm">
+      <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-mono text-xs font-bold text-white">03</span>
+      <h3 class="mt-4 text-base font-bold text-slate-900">Return &amp; Check Out</h3>
+      <p class="mt-1.5 text-xs leading-relaxed text-slate-500">
+        Record post-use condition on return (filing an incident automatically if defective), then close your visit cleanly.
+      </p>
+    </div>
+  </div>
+
+  <!-- Final CTA Banner -->
+  <div class="mt-12 rounded-2xl bg-gradient-to-tr from-slate-900 via-indigo-950 to-indigo-900 p-8 text-white shadow-soft-xl sm:p-10">
+    <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+      <div class="max-w-xl">
+        <h2 class="text-xl font-extrabold tracking-tight sm:text-2xl">Ready to enter the laboratory?</h2>
+        <p class="mt-1.5 text-xs leading-relaxed text-indigo-100/80 sm:text-sm">
+          Sign in with your existing account or register with your institutional <span class="font-mono font-semibold text-white">@cit.edu</span> email address.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 shrink-0">
+        <a href="{% url 'authentication:register' %}"
+           class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-indigo-700 shadow-soft-sm transition-all duration-150 hover:bg-indigo-50">
+          Create Account
+        </a>
+        <a href="{% url 'authentication:login' %}"
+           class="inline-flex items-center justify-center rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:bg-white/20">
+          Sign In
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
