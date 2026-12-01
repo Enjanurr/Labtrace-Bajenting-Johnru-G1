@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -14,6 +15,12 @@ from .forms import ProfileForm, UserRoleForm
 
 User = get_user_model()
 ADMIN = User.Role.ADMIN
+
+
+class LabTracePasswordChangeView(auth_views.PasswordChangeView):
+    def form_valid(self, form):
+        messages.success(self.request, "Your password has been updated.")
+        return super().form_valid(form)
 
 class ProfileDetailView(LoginRequiredMixin, TemplateView):
     template_name = "users/profile.html"

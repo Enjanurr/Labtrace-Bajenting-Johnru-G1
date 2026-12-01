@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% load severity_tags %}
+{% block title %}Delete Equipment &middot; {{ asset.asset_code }}{% endblock %}
+
+{% block content %}
+<div class="mx-auto flex min-h-[65vh] max-w-xl flex-col justify-center py-6 sm:py-10">
+  <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-soft-xl sm:p-8">
+    <div class="flex items-center gap-3">
+      <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
+        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          <line x1="10" y1="11" x2="10" y2="17"/>
+          <line x1="14" y1="11" x2="14" y2="17"/>
+        </svg>
+      </div>
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Inventory Catalog</span>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">
+          Delete Equipment &middot; {{ asset.asset_code }}
+        </h1>
+      </div>
+    </div>
+
+    <p class="mt-2 text-xs leading-relaxed text-slate-500">
+      Permanently remove this unused equipment asset from the laboratory catalog. This action cannot be undone.
+    </p>
+
+    <div class="mt-5 rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 text-xs">
+      <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <dt class="font-semibold uppercase tracking-wider text-slate-400">Asset Code</dt>
+          <dd class="mt-1 font-mono font-bold text-indigo-700">{{ asset.asset_code }}</dd>
+        </div>
+        <div>
+          <dt class="font-semibold uppercase tracking-wider text-slate-400">Equipment Name</dt>
+          <dd class="mt-1 font-semibold text-slate-900">{{ asset.name }}</dd>
+        </div>
+        <div>
+          <dt class="font-semibold uppercase tracking-wider text-slate-400">Assigned Room</dt>
+          <dd class="mt-1 text-slate-700">{% if asset.room %}{{ asset.room.name }}{% else %}Unassigned{% endif %}</dd>
+        </div>
+        <div>
+          <dt class="font-semibold uppercase tracking-wider text-slate-400">Availability Status</dt>
+          <dd class="mt-1">{% severity_badge asset.availability_status asset.get_availability_status_display %}</dd>
+        </div>
+      </dl>
+    </div>
+
+    {% if not can_delete %}
+    <div class="mt-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs font-medium text-rose-800 shadow-soft-xs">
+      <svg class="mt-0.5 h-4 w-4 shrink-0 text-rose-600" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+      </svg>
+      <div class="space-y-1">
+        <p class="font-semibold text-rose-900">This equipment item cannot be deleted right now:</p>
+        <ul class="list-disc pl-4 space-y-0.5">
+          {% if has_active_borrow %}
+          <li>It currently has an active or unreturned borrow.</li>
+          {% endif %}
+          {% if has_open_incident %}
+          <li>It has open or unresolved incident reports linked to it.</li>
+          {% endif %}
+          {% if has_loan_history %}
+          <li>It is referenced by existing borrow history records that must be preserved.</li>
+          {% endif %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+
+    <form method="post" class="mt-6">
+      {% csrf_token %}
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+        <a href="{% url 'equipment:inventory' %}"
+           class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors">
+          Cancel
+        </a>
+        {% if can_delete %}
+        <button type="submit"
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-soft-sm shadow-rose-600/20 transition-all duration-150 hover:bg-rose-700 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-rose-500/20">
+          Confirm Delete
+        </button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

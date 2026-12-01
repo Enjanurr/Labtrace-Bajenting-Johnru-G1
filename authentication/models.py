@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Q
 
 
 def validate_institutional_email(value):
@@ -20,7 +21,6 @@ class User(AbstractUser):
     class Role(models.TextChoices):
         STUDENT = "STUDENT", "Student"
         INSTRUCTOR = "INSTRUCTOR", "Instructor"
-        RESEARCHER = "RESEARCHER", "Researcher"
         ADMIN = "ADMIN", "Admin"
 
     email = models.EmailField(
@@ -31,6 +31,7 @@ class User(AbstractUser):
     )
     contact_number = models.CharField(max_length=32, blank=True)
     department = models.CharField(max_length=100, blank=True)
+    institutional_id = models.CharField(max_length=50, blank=True, default="")
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
@@ -43,11 +44,20 @@ class User(AbstractUser):
 
     class Meta:
         ordering = ["username"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["institutional_id"],
+                condition=~Q(institutional_id="") & Q(institutional_id__isnull=False),
+                name="unique_non_blank_institutional_id",
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         # Normalize email so uniqueness is case-insensitive in practice
         if self.email:
             self.email = self.email.strip().lower()
+        if self.institutional_id:
+            self.institutional_id = self.institutional_id.strip()
         # Superusers are always ADMIN role
         if self.is_superuser:
             self.role = self.Role.ADMIN
@@ -61,10 +71,6 @@ class User(AbstractUser):
     @property
     def is_instructor(self):
         return self.role == self.Role.INSTRUCTOR
-
-    @property
-    def is_researcher(self):
-        return self.role == self.Role.RESEARCHER
 
     @property
     def is_admin_role(self):
