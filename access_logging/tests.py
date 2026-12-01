@@ -125,3 +125,154 @@ class VisitBehaviorTests(TestCase):
         visit.refresh_from_db()
         self.assertEqual(visit.status, LabVisit.Status.ACTIVE)
         self.assertIsNone(visit.check_out_time)
+
+    def test_instructor_room_monitor_shows_only_active_occupants_not_historical_visits(self):
+        instructor = User.objects.create_user(
+            username="instructor_monitor@cit.edu",
+            email="instructor_monitor@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.INSTRUCTOR,
+        )
+        other_room = Room.objects.create(name="Electronics Lab", building="GLE")
+        active_student = User.objects.create_user(
+            username="active_student@cit.edu",
+            email="active_student@cit.edu",
+            password="SecurePass123!",
+            first_name="Active",
+            last_name="Student",
+            institutional_id="STU-1001",
+            role=User.Role.STUDENT,
+        )
+        past_student = User.objects.create_user(
+            username="past_student@cit.edu",
+            email="past_student@cit.edu",
+            password="SecurePass123!",
+            first_name="Past",
+            last_name="Visitor",
+            institutional_id="STU-2002",
+            role=User.Role.STUDENT,
+        )
+        other_student = User.objects.create_user(
+            username="other_room_student@cit.edu",
+            email="other_room_student@cit.edu",
+            password="SecurePass123!",
+            first_name="Other",
+            last_name="RoomUser",
+            institutional_id="STU-3003",
+            role=User.Role.STUDENT,
+        )
+        LabVisit.objects.create(
+            user=active_student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+            status=LabVisit.Status.ACTIVE,
+        )
+        past_visit = LabVisit.objects.create(
+            user=past_student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+            status=LabVisit.Status.ACTIVE,
+        )
+        past_visit.check_out()
+        LabVisit.objects.create(
+            user=other_student,
+            lab_location=other_room.name,
+            room=other_room,
+            purpose=LabVisit.Purpose.CLASS,
+            status=LabVisit.Status.ACTIVE,
+        )
+
+        self.client.force_login(instructor)
+        response = self.client.get(reverse("access_logging:active"), {"room": self.room.pk})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Active Student")
+        self.assertContains(response, "STU-1001")
+        self.assertNotContains(response, "Past Visitor")
+        self.assertNotContains(response, "STU-2002")
+        self.assertNotContains(response, "Other RoomUser")
+        self.assertNotContains(response, "STU-3003")
+
+    def test_instructor_room_monitor_shows_active_borrowed_equipment_for_room(self):
+        instructor = User.objects.create_user(
+            username="instructor_loans@cit.edu",
+            email="instructor_loans@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.INSTRUCTOR,
+        )
+        other_room = Room.objects.create(name="Electronics Lab", building="GLE")
+        student = User.objects.create_user(
+            username="borrower_student@cit.edu",
+            email="borrower_student@cit.edu",
+            password="SecurePass123!",
+            first_name="Borrower",
+            last_name="One",
+            institutional_id="STU-4004",
+            role=User.Role.STUDENT,
+        )
+        visit_here = LabVisit.objects.create(
+            user=student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        active_asset = Asset.objects.create(
+            asset_code="NGE-010",
+            name="Digital Oscilloscope",
+            room=self.room,
+            availability_status=Asset.Availability.BORROWED,
+        )
+        active_log = EquipmentLog.objects.create(
+            visit=visit_here,
+            asset=active_asset,
+            pre_condition=Condition.GOOD,
+        )
+        returned_asset = Asset.objects.create(
+            asset_code="NGE-011",
+            name="Already Returned Meter",
+            room=self.room,
+            availability_status=Asset.Availability.AVAILABLE,
+        )
+        returned_log = EquipmentLog.objects.create(
+            visit=visit_here,
+            asset=returned_asset,
+            pre_condition=Condition.GOOD,
+        )
+        from django.utils import timezone
+        returned_log.returned_at = timezone.now()
+        returned_log.post_condition = Condition.GOOD
+        returned_log.save(update_fields=["returned_at", "post_condition"])
+
+        visit_elsewhere = LabVisit.objects.create(
+            user=self.user,
+            lab_location=other_room.name,
+            room=other_room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        other_asset = Asset.objects.create(
+            asset_code="GLE-001",
+            name="Other Lab Kit",
+            room=other_room,
+            availability_status=Asset.Availability.BORROWED,
+        )
+        EquipmentLog.objects.create(
+            visit=visit_elsewhere,
+            asset=other_asset,
+            pre_condition=Condition.GOOD,
+        )
+
+        self.client.force_login(instructor)
+        response = self.client.get(reverse("access_logging:active"), {"room": self.room.pk})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Digital Oscilloscope")
+        self.assertContains(response, "NGE-010")
+        self.assertContains(
+            response,
+            reverse("equipment:instructor_return", kwargs={"pk": active_log.pk}),
+        )
+        self.assertContains(response, "Mark as Returned")
+        self.assertNotContains(response, "Already Returned Meter")
+        self.assertNotContains(response, "Other Lab Kit")

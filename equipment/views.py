@@ -1,16 +1,24 @@
+import logging
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.urls import reverse
-from urllib.parse import urlencode
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from access_logging.models import LabVisit
 from authentication.models import User
-from users.decorators import forbidden_response
+from incidents.models import Incident
+from incidents.services import create_equipment_return_incident
+from users.decorators import forbidden_response, role_required
+
+logger = logging.getLogger(__name__)
 
 from .forms import AssetForm, BorrowForm, ReturnForm
 from .models import Asset, Condition, EquipmentLog
@@ -136,6 +144,21 @@ def borrow_view(request):
     return render(request, "equipment/borrow.html", {"form": form, "visit": visit})
 
 
+def _complete_equipment_return(log_pk, post_condition):
+    """Atomically close an open borrow log and update asset availability."""
+    with transaction.atomic():
+        locked_log = EquipmentLog.objects.select_for_update().get(pk=log_pk)
+        asset = Asset.objects.select_for_update().get(pk=locked_log.asset_id)
+        if locked_log.returned_at:
+            return locked_log, asset, True
+        locked_log.post_condition = post_condition
+        locked_log.returned_at = timezone.now()
+        locked_log.save(update_fields=["post_condition", "returned_at"])
+        asset.availability_status = RETURN_STATUS[post_condition]
+        asset.save(update_fields=["availability_status"])
+        return locked_log, asset, False
+
+
 @login_required
 def return_view(request, pk):
     log = get_object_or_404(
@@ -151,18 +174,12 @@ def return_view(request, pk):
     if request.method == "POST":
         form = ReturnForm(request.POST, instance=log)
         if form.is_valid():
-            with transaction.atomic():
-                locked_log = EquipmentLog.objects.select_for_update().get(pk=log.pk)
-                if locked_log.returned_at:
-                    messages.info(request, "This item was already returned.")
-                    return redirect("equipment:mine")
-                asset = Asset.objects.select_for_update().get(pk=locked_log.asset_id)
-                locked_log.post_condition = form.cleaned_data["post_condition"]
-                locked_log.returned_at = timezone.now()
-                locked_log.save(update_fields=["post_condition", "returned_at"])
-                asset.availability_status = RETURN_STATUS[locked_log.post_condition]
-                asset.save(update_fields=["availability_status"])
-                entry = locked_log
+            entry, asset, already_returned = _complete_equipment_return(
+                log.pk, form.cleaned_data["post_condition"]
+            )
+            if already_returned:
+                messages.info(request, "This item was already returned.")
+                return redirect("equipment:mine")
 
             if entry.post_condition == Condition.GOOD:
                 messages.success(request, f"{asset.asset_code} returned. Thank you!")
@@ -185,6 +202,63 @@ def return_view(request, pk):
         form = ReturnForm(instance=log)
 
     return render(request, "equipment/return.html", {"form": form, "log": log})
+
+
+@require_POST
+@role_required(User.Role.INSTRUCTOR, User.Role.ADMIN)
+def instructor_return_view(request, pk):
+    """Allow an Instructor/Admin to mark an active student equipment loan returned."""
+    log = get_object_or_404(
+        EquipmentLog.objects.select_related("asset", "asset__room", "visit", "visit__user"),
+        pk=pk,
+    )
+    redirect_url = reverse("access_logging:active")
+    room_id = (request.POST.get("room") or "").strip()
+    if room_id.isdigit():
+        redirect_url = f"{redirect_url}?{urlencode({'room': room_id})}"
+
+    post_condition = (request.POST.get("post_condition") or Condition.GOOD).strip()
+    if post_condition not in Condition.values:
+        messages.error(request, "Select a valid return condition.")
+        return redirect(redirect_url)
+
+    with transaction.atomic():
+        entry, asset, already_returned = _complete_equipment_return(log.pk, post_condition)
+        if already_returned:
+            messages.info(request, f"{asset.asset_code} was already marked returned.")
+            return redirect(redirect_url)
+        incident = create_equipment_return_incident(
+            entry, asset, request.user, post_condition
+        )
+
+    actor_name = request.user.get_full_name() or request.user.username
+    borrower_name = log.visit.user.get_full_name() or log.visit.user.username
+    logger.info(
+        "Equipment returned by %s (%s): asset=%s log_id=%s borrower=%s condition=%s incident=%s",
+        actor_name,
+        request.user.role,
+        asset.asset_code,
+        entry.pk,
+        log.visit.user.username,
+        post_condition,
+        incident.reference if incident else "-",
+    )
+
+    if post_condition == Condition.GOOD:
+        messages.success(
+            request,
+            f"{asset.asset_code} ({asset.name}) borrowed by {borrower_name} "
+            f"marked as returned by {actor_name}.",
+        )
+    else:
+        messages.warning(
+            request,
+            f"{asset.asset_code} ({asset.name}) borrowed by {borrower_name} "
+            f"marked as {entry.get_post_condition_display()} "
+            f"({asset.get_availability_status_display()}) by {actor_name}. "
+            f"Incident {incident.reference} logged.",
+        )
+    return redirect(redirect_url)
 
 
 @login_required
@@ -218,3 +292,83 @@ def asset_form_view(request, pk=None):
         form = AssetForm(instance=asset)
 
     return render(request, "equipment/asset_form.html", {"form": form, "asset": asset})
+
+
+def _asset_delete_blockers(asset):
+    """Return dependency flags determining whether an asset can be safely deleted."""
+    has_active_borrow = (
+        asset.availability_status == Asset.Availability.BORROWED
+        or asset.logs.filter(returned_at__isnull=True).exists()
+    )
+    has_open_incident = Incident.objects.filter(
+        equipment_log__asset=asset,
+        status__in=(Incident.Status.REPORTED, Incident.Status.INVESTIGATION),
+    ).exists()
+    has_loan_history = asset.logs.exists()
+    return has_active_borrow, has_open_incident, has_loan_history
+
+
+@login_required
+def asset_delete_view(request, pk):
+    """Allow an Admin to delete an unused equipment asset after confirmation."""
+    if not is_unrestricted(request.user):
+        return forbidden_response(request)
+
+    asset = get_object_or_404(Asset.objects.select_related("room"), pk=pk)
+
+    if request.method == "POST":
+        with transaction.atomic():
+            locked_asset = Asset.objects.select_for_update().filter(pk=asset.pk).first()
+            if locked_asset is None:
+                messages.info(request, "This equipment item was already deleted.")
+                return redirect("equipment:inventory")
+
+            has_active_borrow, has_open_incident, has_loan_history = (
+                _asset_delete_blockers(locked_asset)
+            )
+            if has_active_borrow:
+                messages.error(
+                    request,
+                    f"Cannot delete {locked_asset.asset_code} because it currently has an active borrow.",
+                )
+                return redirect("equipment:inventory")
+            if has_open_incident:
+                messages.error(
+                    request,
+                    f"Cannot delete {locked_asset.asset_code} because it has open or unresolved incident reports.",
+                )
+                return redirect("equipment:inventory")
+            if has_loan_history:
+                messages.error(
+                    request,
+                    f"Cannot delete {locked_asset.asset_code} because it is referenced by existing borrow records.",
+                )
+                return redirect("equipment:inventory")
+
+            asset_label = str(locked_asset)
+            try:
+                locked_asset.delete()
+            except (ProtectedError, IntegrityError):
+                messages.error(
+                    request,
+                    f"Cannot delete {locked_asset.asset_code} because it is still referenced by related records.",
+                )
+                return redirect("equipment:inventory")
+
+        messages.success(request, f"{asset_label} deleted.")
+        return redirect("equipment:inventory")
+
+    has_active_borrow, has_open_incident, has_loan_history = _asset_delete_blockers(asset)
+    return render(
+        request,
+        "equipment/asset_confirm_delete.html",
+        {
+            "asset": asset,
+            "has_active_borrow": has_active_borrow,
+            "has_open_incident": has_open_incident,
+            "has_loan_history": has_loan_history,
+            "can_delete": not (
+                has_active_borrow or has_open_incident or has_loan_history
+            ),
+        },
+    )

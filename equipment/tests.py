@@ -1,9 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from access_logging.models import LabVisit
+from incidents.models import Incident, IncidentStatusHistory
 
 from .forms import AssetForm, BorrowForm, ReturnForm, RoomForm
 from .models import (
@@ -626,3 +627,347 @@ class RoomAndAssetCodeTests(TestCase):
             self.client.force_login(non_admin)
             response = self.client.get(reverse("equipment:inventory"))
             self.assertNotContains(response, f'href="{room_list_url}"')
+
+
+class InstructorEquipmentReturnTests(TestCase):
+    def setUp(self):
+        self.room = Room.objects.create(
+            name="Networking Lab",
+            building="NGE",
+            code_prefix="NL",
+        )
+        self.student = User.objects.create_user(
+            username="student_borrower@cit.edu",
+            email="student_borrower@cit.edu",
+            password="SecurePass123!",
+            first_name="Sam",
+            last_name="Student",
+            role=User.Role.STUDENT,
+        )
+        self.instructor = User.objects.create_user(
+            username="instructor_closer@cit.edu",
+            email="instructor_closer@cit.edu",
+            password="SecurePass123!",
+            first_name="Ivy",
+            last_name="Instructor",
+            role=User.Role.INSTRUCTOR,
+        )
+        self.visit = LabVisit.objects.create(
+            user=self.student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        self.asset = Asset.objects.create(
+            asset_code="NL-001",
+            name="Protocol Analyzer",
+            room=self.room,
+            availability_status=Asset.Availability.BORROWED,
+        )
+        self.log = EquipmentLog.objects.create(
+            visit=self.visit,
+            asset=self.asset,
+            pre_condition=Condition.GOOD,
+        )
+
+    def test_instructor_can_return_student_borrowed_equipment_and_redirects_to_room(self):
+        self.client.force_login(self.instructor)
+        url = reverse("equipment:instructor_return", kwargs={"pk": self.log.pk})
+
+        response = self.client.post(
+            url,
+            {"post_condition": Condition.GOOD, "room": str(self.room.pk)},
+            follow=True,
+        )
+
+        self.assertRedirects(
+            response,
+            f"{reverse('access_logging:active')}?room={self.room.pk}",
+        )
+        self.log.refresh_from_db()
+        self.asset.refresh_from_db()
+        self.assertIsNotNone(self.log.returned_at)
+        self.assertEqual(self.log.post_condition, Condition.GOOD)
+        self.assertEqual(self.asset.availability_status, Asset.Availability.AVAILABLE)
+        self.assertContains(response, "marked as returned by Ivy Instructor")
+        self.assertEqual(Incident.objects.count(), 0)
+
+    def test_instructor_non_good_return_creates_incident_visible_on_incidents_and_updates_equipment(self):
+        admin = User.objects.create_user(
+            username="admin_viewer@cit.edu",
+            email="admin_viewer@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.ADMIN,
+        )
+        cases = [
+            (
+                Condition.DAMAGED,
+                Asset.Availability.MAINTENANCE,
+                Incident.Category.DAMAGE,
+                Incident.Severity.HIGH,
+                "Damaged equipment",
+            ),
+            (
+                Condition.MALFUNCTIONING,
+                Asset.Availability.MAINTENANCE,
+                Incident.Category.MALFUNCTION,
+                Incident.Severity.MEDIUM,
+                "Malfunctioning equipment",
+            ),
+            (
+                Condition.MISSING,
+                Asset.Availability.MISSING,
+                Incident.Category.LOSS,
+                Incident.Severity.HIGH,
+                "Missing equipment",
+            ),
+        ]
+
+        for idx, (condition, expected_status, expected_cat, expected_sev, title_prefix) in enumerate(cases, start=2):
+            asset = Asset.objects.create(
+                asset_code=f"NL-{idx:03d}",
+                name=f"Device {idx}",
+                room=self.room,
+                availability_status=Asset.Availability.BORROWED,
+            )
+            loan = EquipmentLog.objects.create(
+                visit=self.visit,
+                asset=asset,
+                pre_condition=Condition.GOOD,
+            )
+            self.client.force_login(self.instructor)
+            response = self.client.post(
+                reverse("equipment:instructor_return", kwargs={"pk": loan.pk}),
+                {"post_condition": condition, "room": str(self.room.pk)},
+                follow=True,
+            )
+
+            self.assertRedirects(
+                response,
+                f"{reverse('access_logging:active')}?room={self.room.pk}",
+            )
+            loan.refresh_from_db()
+            asset.refresh_from_db()
+            self.assertIsNotNone(loan.returned_at)
+            self.assertEqual(loan.post_condition, condition)
+            self.assertEqual(asset.availability_status, expected_status)
+
+            incident = Incident.objects.get(equipment_log=loan)
+            self.assertEqual(incident.reporter, self.instructor)
+            self.assertEqual(incident.visit, self.visit)
+            self.assertEqual(incident.status, Incident.Status.REPORTED)
+            self.assertEqual(incident.category, expected_cat)
+            self.assertEqual(incident.severity, expected_sev)
+            self.assertTrue(incident.title.startswith(title_prefix))
+            self.assertIn(asset.asset_code, incident.title)
+            self.assertContains(response, incident.reference)
+
+            history = IncidentStatusHistory.objects.filter(incident=incident)
+            self.assertEqual(history.count(), 1)
+            self.assertEqual(history.first().to_status, Incident.Status.REPORTED)
+            self.assertEqual(history.first().changed_by, self.instructor)
+
+            for staff in (self.instructor, admin):
+                self.client.force_login(staff)
+                inc_list = self.client.get(reverse("incidents:list"))
+                self.assertEqual(inc_list.status_code, 200)
+                self.assertContains(inc_list, incident.reference)
+                self.assertContains(inc_list, incident.title)
+
+                inc_detail = self.client.get(reverse("incidents:detail", kwargs={"pk": incident.pk}))
+                self.assertEqual(inc_detail.status_code, 200)
+
+            self.client.force_login(admin)
+            equip_list = self.client.get(
+                reverse("equipment:inventory"),
+                {"q": asset.asset_code},
+            )
+            self.assertEqual(equip_list.status_code, 200)
+            self.assertContains(equip_list, asset.asset_code)
+            self.assertContains(equip_list, asset.get_availability_status_display())
+
+    def test_student_cannot_use_instructor_return_endpoint(self):
+        other_student = User.objects.create_user(
+            username="other_stu@cit.edu",
+            email="other_stu@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.STUDENT,
+        )
+        url = reverse("equipment:instructor_return", kwargs={"pk": self.log.pk})
+
+        for actor in (self.student, other_student):
+            self.client.force_login(actor)
+            response = self.client.post(
+                url,
+                {"post_condition": Condition.GOOD, "room": str(self.room.pk)},
+            )
+            self.assertEqual(response.status_code, 403)
+            self.log.refresh_from_db()
+            self.asset.refresh_from_db()
+            self.assertIsNone(self.log.returned_at)
+            self.assertEqual(self.asset.availability_status, Asset.Availability.BORROWED)
+
+
+class EquipmentDeleteTests(TestCase):
+    def setUp(self):
+        self.room = Room.objects.create(
+            name="Instrumentation Lab",
+            building="NGE",
+            code_prefix="IL",
+        )
+        self.admin = User.objects.create_user(
+            username="del_admin@cit.edu",
+            email="del_admin@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.ADMIN,
+        )
+        self.instructor = User.objects.create_user(
+            username="del_instructor@cit.edu",
+            email="del_instructor@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.INSTRUCTOR,
+        )
+        self.student = User.objects.create_user(
+            username="del_student@cit.edu",
+            email="del_student@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.STUDENT,
+        )
+        self.asset = Asset.objects.create(
+            asset_code="IL-001",
+            name="Digital Oscilloscope",
+            room=self.room,
+        )
+
+    def test_admin_can_delete_unused_equipment_via_post(self):
+        self.client.force_login(self.admin)
+        delete_url = reverse("equipment:asset_delete", kwargs={"pk": self.asset.pk})
+
+        inventory_resp = self.client.get(reverse("equipment:inventory"))
+        self.assertEqual(inventory_resp.status_code, 200)
+        self.assertContains(inventory_resp, f'href="{delete_url}"')
+
+        edit_resp = self.client.get(
+            reverse("equipment:asset_edit", kwargs={"pk": self.asset.pk})
+        )
+        self.assertEqual(edit_resp.status_code, 200)
+        self.assertContains(edit_resp, f'href="{delete_url}"')
+
+        confirm_resp = self.client.get(delete_url)
+        self.assertEqual(confirm_resp.status_code, 200)
+        self.assertTemplateUsed(confirm_resp, "equipment/asset_confirm_delete.html")
+
+        post_resp = self.client.post(delete_url, follow=True)
+        self.assertRedirects(post_resp, reverse("equipment:inventory"))
+        self.assertContains(post_resp, "deleted.")
+        self.assertFalse(Asset.objects.filter(pk=self.asset.pk).exists())
+
+    def test_delete_blocked_for_equipment_with_active_borrow(self):
+        visit = LabVisit.objects.create(
+            user=self.student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        EquipmentLog.objects.create(
+            visit=visit,
+            asset=self.asset,
+            pre_condition=Condition.GOOD,
+        )
+        self.asset.availability_status = Asset.Availability.BORROWED
+        self.asset.save(update_fields=["availability_status"])
+
+        self.client.force_login(self.admin)
+        delete_url = reverse("equipment:asset_delete", kwargs={"pk": self.asset.pk})
+
+        resp = self.client.post(delete_url, follow=True)
+        self.assertRedirects(resp, reverse("equipment:inventory"))
+        self.assertContains(resp, "active borrow")
+        self.assertTrue(Asset.objects.filter(pk=self.asset.pk).exists())
+
+    def test_delete_blocked_for_equipment_with_open_incident_or_referenced_logs(self):
+        visit = LabVisit.objects.create(
+            user=self.student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        log = EquipmentLog.objects.create(
+            visit=visit,
+            asset=self.asset,
+            pre_condition=Condition.GOOD,
+            post_condition=Condition.DAMAGED,
+            returned_at=visit.check_in_time,
+        )
+        incident = Incident.objects.create(
+            reporter=self.instructor,
+            visit=visit,
+            equipment_log=log,
+            title="Damaged equipment on return",
+            description="Screen cracked.",
+            category=Incident.Category.DAMAGE,
+            severity=Incident.Severity.HIGH,
+            status=Incident.Status.REPORTED,
+        )
+
+        self.client.force_login(self.admin)
+        delete_url = reverse("equipment:asset_delete", kwargs={"pk": self.asset.pk})
+
+        open_inc_resp = self.client.post(delete_url, follow=True)
+        self.assertRedirects(open_inc_resp, reverse("equipment:inventory"))
+        self.assertContains(open_inc_resp, "open or unresolved incident")
+        self.assertTrue(Asset.objects.filter(pk=self.asset.pk).exists())
+
+        incident.status = Incident.Status.CLOSED
+        incident.save(update_fields=["status"])
+
+        history_resp = self.client.post(delete_url, follow=True)
+        self.assertRedirects(history_resp, reverse("equipment:inventory"))
+        self.assertContains(history_resp, "existing borrow records")
+        self.assertTrue(Asset.objects.filter(pk=self.asset.pk).exists())
+
+    def test_student_and_instructor_cannot_see_or_access_equipment_delete(self):
+        delete_url = reverse("equipment:asset_delete", kwargs={"pk": self.asset.pk})
+        visit = LabVisit.objects.create(
+            user=self.student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        LabVisit.objects.filter(pk=visit.pk).update(status=LabVisit.Status.ACTIVE)
+
+        for actor in (self.student, self.instructor):
+            if actor == self.instructor:
+                LabVisit.objects.create(
+                    user=self.instructor,
+                    lab_location=self.room.name,
+                    room=self.room,
+                    purpose=LabVisit.Purpose.CLASS,
+                )
+            self.client.force_login(actor)
+            inv_resp = self.client.get(reverse("equipment:inventory"))
+            self.assertEqual(inv_resp.status_code, 200)
+            self.assertNotContains(inv_resp, delete_url)
+
+            get_resp = self.client.get(delete_url)
+            self.assertEqual(get_resp.status_code, 403)
+
+            post_resp = self.client.post(delete_url)
+            self.assertEqual(post_resp.status_code, 403)
+            self.assertTrue(Asset.objects.filter(pk=self.asset.pk).exists())
+
+    def test_rooms_have_no_delete_button_or_route(self):
+        self.client.force_login(self.admin)
+
+        room_list_resp = self.client.get(reverse("equipment:room_list"))
+        self.assertEqual(room_list_resp.status_code, 200)
+        self.assertNotContains(room_list_resp, "Delete")
+
+        room_edit_resp = self.client.get(
+            reverse("equipment:room_edit", kwargs={"pk": self.room.pk})
+        )
+        self.assertEqual(room_edit_resp.status_code, 200)
+        self.assertNotContains(room_edit_resp, "Delete")
+
+        with self.assertRaises(NoReverseMatch):
+            reverse("equipment:room_delete", kwargs={"pk": self.room.pk})

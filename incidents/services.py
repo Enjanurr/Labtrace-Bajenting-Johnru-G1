@@ -9,6 +9,13 @@ ROLE_INSTRUCTOR = "INSTRUCTOR"
 
 S = Incident.Status
 
+CONDITION_INCIDENT_META = {
+    "DAMAGED": (Incident.Category.DAMAGE, Incident.Severity.HIGH, "Damaged"),
+    "MALFUNCTIONING": (Incident.Category.MALFUNCTION, Incident.Severity.MEDIUM, "Malfunctioning"),
+    "MISSING": (Incident.Category.LOSS, Incident.Severity.HIGH, "Missing"),
+}
+
+
 def is_staff(user):
     return user.is_authenticated and user.role in (ROLE_ADMIN, ROLE_INSTRUCTOR)
 
@@ -28,6 +35,33 @@ def open_incident(incident, user):
         incident=incident, from_status="", to_status=S.REPORTED, changed_by=user,
         note="Incident reported.",
     )
+
+
+def create_equipment_return_incident(log, asset, reporter, condition):
+    """Create a REPORTED incident + initial history entry for non-good returns."""
+    meta = CONDITION_INCIDENT_META.get(condition)
+    if meta is None:
+        return None
+    category, severity, label = meta
+    room_name = asset.room.name if asset.room else (log.visit.lab_location or "Unassigned")
+    borrower_name = log.visit.user.get_full_name() or log.visit.user.username
+    actor_name = reporter.get_full_name() or reporter.username
+    incident = Incident.objects.create(
+        reporter=reporter,
+        visit=log.visit,
+        equipment_log=log,
+        title=f"{label} equipment: {asset.asset_code}",
+        category=category,
+        severity=severity,
+        status=Incident.Status.REPORTED,
+        description=(
+            f"{asset.asset_code} ({asset.name}) borrowed by {borrower_name} "
+            f"({log.visit.user.username}) was marked {label} in room {room_name} "
+            f"upon return by {actor_name}."
+        ),
+    )
+    open_incident(incident, reporter)
+    return incident
 
 
 @transaction.atomic

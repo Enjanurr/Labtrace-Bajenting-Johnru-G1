@@ -1,7 +1,7 @@
-from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 
 from . import views
+from .forms import LabTracePasswordChangeForm
 
 app_name = "users"
 
@@ -13,42 +13,11 @@ urlpatterns = [
     path("manage/<int:pk>/toggle-active/", views.toggle_active_view, name="manage_toggle"),
     path(
         "password-change/",
-        auth_views.PasswordChangeView.as_view(
+        views.LabTracePasswordChangeView.as_view(
+            form_class=LabTracePasswordChangeForm,
             template_name="users/password_change.html",
             success_url=reverse_lazy("users:profile"),
         ),
         name="password_change",
-    ),
-    path(
-        "password-reset/",
-        views.RateLimitedPasswordResetView.as_view(
-            template_name="users/password_reset_form.html",
-            email_template_name="users/password_reset_email.txt",
-            subject_template_name="users/password_reset_subject.txt",
-            success_url=reverse_lazy("users:password_reset_done"),
-        ),
-        name="password_reset",
-    ),
-    path(
-        "password-reset/done/",
-        auth_views.PasswordResetDoneView.as_view(
-            template_name="users/password_reset_done.html",
-        ),
-        name="password_reset_done",
-    ),
-    path(
-        "password-reset/confirm/<uidb64>/<token>/",
-        auth_views.PasswordResetConfirmView.as_view(
-            template_name="users/password_reset_confirm.html",
-            success_url=reverse_lazy("users:password_reset_complete"),
-        ),
-        name="password_reset_confirm",
-    ),
-    path(
-        "password-reset/complete/",
-        auth_views.PasswordResetCompleteView.as_view(
-            template_name="users/password_reset_complete.html",
-        ),
-        name="password_reset_complete",
     ),
 ]

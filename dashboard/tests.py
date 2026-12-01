@@ -73,7 +73,7 @@ class BaseDashboardTest(TestCase):
 
 
 class AccessTests(BaseDashboardTest):
-    URLS = ("dashboard:central", "dashboard:central_data", "dashboard:audit")
+    URLS = ("dashboard:central", "dashboard:central_data", "dashboard:audit", "dashboard:audit_api")
 
     def test_anonymous_redirected_to_login(self):
         for name in self.URLS:
@@ -81,14 +81,40 @@ class AccessTests(BaseDashboardTest):
             self.assertEqual(r.status_code, 302, name)
             self.assertIn("login", r.url)
 
-    def test_students_forbidden(self):
-        for name in self.URLS:
-            self.assertEqual(self.get(name, self.student).status_code, 403, f"{self.student.role} {name}")
-
-    def test_instructor_and_admin_allowed(self):
-        for user in (self.instructor, self.admin):
+    def test_students_and_instructors_forbidden(self):
+        for user in (self.student, self.instructor):
             for name in self.URLS:
-                self.assertEqual(self.get(name, user).status_code, 200, f"{user.role} {name}")
+                self.assertEqual(self.get(name, user).status_code, 403, f"{user.role} {name}")
+        self.assertEqual(self.get("dashboard:admin", self.instructor).status_code, 403)
+
+    def test_admin_allowed(self):
+        for name in self.URLS:
+            self.assertEqual(self.get(name, self.admin).status_code, 200, f"{self.admin.role} {name}")
+
+    def test_instructor_navbar_hides_staff_and_admin_section(self):
+        student_resp = self.get("dashboard:student", self.student)
+        self.assertEqual(student_resp.status_code, 200)
+        self.assertNotContains(student_resp, "Room Monitoring")
+        self.assertNotContains(student_resp, "Room Monitor")
+        self.assertNotContains(student_resp, reverse("access_logging:active"))
+        self.assertNotContains(student_resp, "Staff &amp; Administration")
+
+        instructor_resp = self.get("dashboard:instructor", self.instructor)
+        self.assertEqual(instructor_resp.status_code, 200)
+        self.assertContains(instructor_resp, "Room Monitoring")
+        self.assertContains(instructor_resp, "Room Monitor")
+        self.assertContains(instructor_resp, reverse("access_logging:active"))
+        self.assertNotContains(instructor_resp, "Staff &amp; Administration")
+        self.assertNotContains(instructor_resp, reverse("dashboard:central"))
+        self.assertNotContains(instructor_resp, reverse("dashboard:audit"))
+
+        admin_resp = self.get("dashboard:admin", self.admin)
+        self.assertEqual(admin_resp.status_code, 200)
+        self.assertContains(admin_resp, "Staff &amp; Administration")
+        self.assertContains(admin_resp, reverse("access_logging:active"))
+        self.assertContains(admin_resp, reverse("dashboard:central"))
+        self.assertContains(admin_resp, reverse("dashboard:audit"))
+        self.assertNotContains(admin_resp, "Room Monitoring")
 
 
 class CentralDashboardTests(BaseDashboardTest):
@@ -97,7 +123,7 @@ class CentralDashboardTests(BaseDashboardTest):
         make_visit(self.bob, "Lab A")
         make_visit(self.carol, "Lab B")
         make_visit(self.dave, "Lab A", out=True)   # checked out: must not count
-        r = self.get("dashboard:central", self.instructor)
+        r = self.get("dashboard:central", self.admin)
         occ = {row["lab"]: row["count"] for row in r.context["occupancy"]}
         self.assertEqual(occ, {"Lab A": 2, "Lab B": 1})
         self.assertEqual(r.context["total_inside"], 3)
@@ -134,7 +160,7 @@ class CentralDashboardTests(BaseDashboardTest):
     def test_unresolved_incident_count(self):
         for status in ("REPORTED", "INVESTIGATION", "RESOLVED", "CLOSED"):
             Incident.objects.create(reporter=self.alice, title=f"{status} case", description="x", status=status)
-        r = self.get("dashboard:central", self.instructor)
+        r = self.get("dashboard:central", self.admin)
         summary = r.context["incidents"]
         self.assertEqual(summary["total"], 2)        # Reported + Investigation only
         self.assertEqual(summary["reported"], 1)
