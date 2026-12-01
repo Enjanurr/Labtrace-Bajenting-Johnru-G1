@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -13,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from access_logging.models import LabVisit
 from authentication.models import User
+from incidents.models import Incident
 from incidents.services import create_equipment_return_incident
 from users.decorators import forbidden_response, role_required
 
@@ -290,3 +292,83 @@ def asset_form_view(request, pk=None):
         form = AssetForm(instance=asset)
 
     return render(request, "equipment/asset_form.html", {"form": form, "asset": asset})
+
+
+def _asset_delete_blockers(asset):
+    """Return dependency flags determining whether an asset can be safely deleted."""
+    has_active_borrow = (
+        asset.availability_status == Asset.Availability.BORROWED
+        or asset.logs.filter(returned_at__isnull=True).exists()
+    )
+    has_open_incident = Incident.objects.filter(
+        equipment_log__asset=asset,
+        status__in=(Incident.Status.REPORTED, Incident.Status.INVESTIGATION),
+    ).exists()
+    has_loan_history = asset.logs.exists()
+    return has_active_borrow, has_open_incident, has_loan_history
+
+
+@login_required
+def asset_delete_view(request, pk):
+    """Allow an Admin to delete an unused equipment asset after confirmation."""
+    if not is_unrestricted(request.user):
+        return forbidden_response(request)
+
+    asset = get_object_or_404(Asset.objects.select_related("room"), pk=pk)
+
+    if request.method == "POST":
+        with transaction.atomic():
+            locked_asset = Asset.objects.select_for_update().filter(pk=asset.pk).first()
+            if locked_asset is None:
+                messages.info(request, "This equipment item was already deleted.")
+                return redirect("equipment:inventory")
+
+            has_active_borrow, has_open_incident, has_loan_history = (
+                _asset_delete_blockers(locked_asset)
+            )
+            if has_active_borrow:
+                messages.error(
+                    request,
+                    f"Cannot delete {locked_asset.asset_code} because it currently has an active borrow.",
+                )
+                return redirect("equipment:inventory")
+            if has_open_incident:
+                messages.error(
+                    request,
+                    f"Cannot delete {locked_asset.asset_code} because it has open or unresolved incident reports.",
+                )
+                return redirect("equipment:inventory")
+            if has_loan_history:
+                messages.error(
+                    request,
+                    f"Cannot delete {locked_asset.asset_code} because it is referenced by existing borrow records.",
+                )
+                return redirect("equipment:inventory")
+
+            asset_label = str(locked_asset)
+            try:
+                locked_asset.delete()
+            except (ProtectedError, IntegrityError):
+                messages.error(
+                    request,
+                    f"Cannot delete {locked_asset.asset_code} because it is still referenced by related records.",
+                )
+                return redirect("equipment:inventory")
+
+        messages.success(request, f"{asset_label} deleted.")
+        return redirect("equipment:inventory")
+
+    has_active_borrow, has_open_incident, has_loan_history = _asset_delete_blockers(asset)
+    return render(
+        request,
+        "equipment/asset_confirm_delete.html",
+        {
+            "asset": asset,
+            "has_active_borrow": has_active_borrow,
+            "has_open_incident": has_open_incident,
+            "has_loan_history": has_loan_history,
+            "can_delete": not (
+                has_active_borrow or has_open_incident or has_loan_history
+            ),
+        },
+    )

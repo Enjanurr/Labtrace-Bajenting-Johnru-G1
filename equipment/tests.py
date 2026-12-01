@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from access_logging.models import LabVisit
 from incidents.models import Incident, IncidentStatusHistory
@@ -806,3 +806,168 @@ class InstructorEquipmentReturnTests(TestCase):
             self.asset.refresh_from_db()
             self.assertIsNone(self.log.returned_at)
             self.assertEqual(self.asset.availability_status, Asset.Availability.BORROWED)
+
+
+class EquipmentDeleteTests(TestCase):
+    def setUp(self):
+        self.room = Room.objects.create(
+            name="Instrumentation Lab",
+            building="NGE",
+            code_prefix="IL",
+        )
+        self.admin = User.objects.create_user(
+            username="del_admin@cit.edu",
+            email="del_admin@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.ADMIN,
+        )
+        self.instructor = User.objects.create_user(
+            username="del_instructor@cit.edu",
+            email="del_instructor@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.INSTRUCTOR,
+        )
+        self.student = User.objects.create_user(
+            username="del_student@cit.edu",
+            email="del_student@cit.edu",
+            password="SecurePass123!",
+            role=User.Role.STUDENT,
+        )
+        self.asset = Asset.objects.create(
+            asset_code="IL-001",
+            name="Digital Oscilloscope",
+            room=self.room,
+        )
+
+    def test_admin_can_delete_unused_equipment_via_post(self):
+        self.client.force_login(self.admin)
+        delete_url = reverse("equipment:asset_delete", kwargs={"pk": self.asset.pk})
+
+        inventory_resp = self.client.get(reverse("equipment:inventory"))
+        self.assertEqual(inventory_resp.status_code, 200)
+        self.assertContains(inventory_resp, f'href="{delete_url}"')
+
+        edit_resp = self.client.get(
+            reverse("equipment:asset_edit", kwargs={"pk": self.asset.pk})
+        )
+        self.assertEqual(edit_resp.status_code, 200)
+        self.assertContains(edit_resp, f'href="{delete_url}"')
+
+        confirm_resp = self.client.get(delete_url)
+        self.assertEqual(confirm_resp.status_code, 200)
+        self.assertTemplateUsed(confirm_resp, "equipment/asset_confirm_delete.html")
+
+        post_resp = self.client.post(delete_url, follow=True)
+        self.assertRedirects(post_resp, reverse("equipment:inventory"))
+        self.assertContains(post_resp, "deleted.")
+        self.assertFalse(Asset.objects.filter(pk=self.asset.pk).exists())
+
+    def test_delete_blocked_for_equipment_with_active_borrow(self):
+        visit = LabVisit.objects.create(
+            user=self.student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        EquipmentLog.objects.create(
+            visit=visit,
+            asset=self.asset,
+            pre_condition=Condition.GOOD,
+        )
+        self.asset.availability_status = Asset.Availability.BORROWED
+        self.asset.save(update_fields=["availability_status"])
+
+        self.client.force_login(self.admin)
+        delete_url = reverse("equipment:asset_delete", kwargs={"pk": self.asset.pk})
+
+        resp = self.client.post(delete_url, follow=True)
+        self.assertRedirects(resp, reverse("equipment:inventory"))
+        self.assertContains(resp, "active borrow")
+        self.assertTrue(Asset.objects.filter(pk=self.asset.pk).exists())
+
+    def test_delete_blocked_for_equipment_with_open_incident_or_referenced_logs(self):
+        visit = LabVisit.objects.create(
+            user=self.student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        log = EquipmentLog.objects.create(
+            visit=visit,
+            asset=self.asset,
+            pre_condition=Condition.GOOD,
+            post_condition=Condition.DAMAGED,
+            returned_at=visit.check_in_time,
+        )
+        incident = Incident.objects.create(
+            reporter=self.instructor,
+            visit=visit,
+            equipment_log=log,
+            title="Damaged equipment on return",
+            description="Screen cracked.",
+            category=Incident.Category.DAMAGE,
+            severity=Incident.Severity.HIGH,
+            status=Incident.Status.REPORTED,
+        )
+
+        self.client.force_login(self.admin)
+        delete_url = reverse("equipment:asset_delete", kwargs={"pk": self.asset.pk})
+
+        open_inc_resp = self.client.post(delete_url, follow=True)
+        self.assertRedirects(open_inc_resp, reverse("equipment:inventory"))
+        self.assertContains(open_inc_resp, "open or unresolved incident")
+        self.assertTrue(Asset.objects.filter(pk=self.asset.pk).exists())
+
+        incident.status = Incident.Status.CLOSED
+        incident.save(update_fields=["status"])
+
+        history_resp = self.client.post(delete_url, follow=True)
+        self.assertRedirects(history_resp, reverse("equipment:inventory"))
+        self.assertContains(history_resp, "existing borrow records")
+        self.assertTrue(Asset.objects.filter(pk=self.asset.pk).exists())
+
+    def test_student_and_instructor_cannot_see_or_access_equipment_delete(self):
+        delete_url = reverse("equipment:asset_delete", kwargs={"pk": self.asset.pk})
+        visit = LabVisit.objects.create(
+            user=self.student,
+            lab_location=self.room.name,
+            room=self.room,
+            purpose=LabVisit.Purpose.CLASS,
+        )
+        LabVisit.objects.filter(pk=visit.pk).update(status=LabVisit.Status.ACTIVE)
+
+        for actor in (self.student, self.instructor):
+            if actor == self.instructor:
+                LabVisit.objects.create(
+                    user=self.instructor,
+                    lab_location=self.room.name,
+                    room=self.room,
+                    purpose=LabVisit.Purpose.CLASS,
+                )
+            self.client.force_login(actor)
+            inv_resp = self.client.get(reverse("equipment:inventory"))
+            self.assertEqual(inv_resp.status_code, 200)
+            self.assertNotContains(inv_resp, delete_url)
+
+            get_resp = self.client.get(delete_url)
+            self.assertEqual(get_resp.status_code, 403)
+
+            post_resp = self.client.post(delete_url)
+            self.assertEqual(post_resp.status_code, 403)
+            self.assertTrue(Asset.objects.filter(pk=self.asset.pk).exists())
+
+    def test_rooms_have_no_delete_button_or_route(self):
+        self.client.force_login(self.admin)
+
+        room_list_resp = self.client.get(reverse("equipment:room_list"))
+        self.assertEqual(room_list_resp.status_code, 200)
+        self.assertNotContains(room_list_resp, "Delete")
+
+        room_edit_resp = self.client.get(
+            reverse("equipment:room_edit", kwargs={"pk": self.room.pk})
+        )
+        self.assertEqual(room_edit_resp.status_code, 200)
+        self.assertNotContains(room_edit_resp, "Delete")
+
+        with self.assertRaises(NoReverseMatch):
+            reverse("equipment:room_delete", kwargs={"pk": self.room.pk})

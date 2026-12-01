@@ -154,6 +154,10 @@
                    class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors">
                   Edit
                 </a>
+                <a href="{% url 'equipment:asset_delete' a.pk %}" 
+                   class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 transition-colors">
+                  Delete
+                </a>
                 {% endif %}
               </div>
             </td>
