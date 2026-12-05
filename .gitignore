@@ -13,3 +13,4 @@ media/
 sent_emails/
 staticfiles/
 node_modules/
+context/

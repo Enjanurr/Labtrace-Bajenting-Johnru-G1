@@ -2,9 +2,8 @@
 
 This tree reflects the project layout as of 2026-12-04, excluding `.git/`,
 Python cache directories (`__pycache__/`, `*.pyc`), `node_modules/`,
-`staticfiles/`, and generated contents of `sent_emails/`. `.env` and
-`*.sqlite3` are local/untracked; do not commit credentials or local database
-files.
+`staticfiles/`, `context/`, and `sent_emails/`. `.env` and `*.sqlite3` are
+local/untracked; do not commit credentials or local database files.
 
 ```text
 lab/
@@ -20,7 +19,6 @@ lab/
 ├── package-lock.json
 ├── tailwind.config.js
 ├── tailwindcss.exe                   # Local Tailwind executable
-├── context/                          # Internal project notes and WBS/context docs
 ├── docs/                             # Deliverables (SRS, PD1, PD3, Progress Report PDFs)
 ├── labtrace/                         # Django project configuration
 │   ├── __init__.py
