@@ -97,10 +97,11 @@ Requirements in `requirements.txt`: `Django>=5.2,<7.0`,
    ```
 
    The default values in `.env.example` work out of the box over local HTTP
-   using SQLite fallback (`DEBUG=True`, `SECURE_*=False`, `USE_SQLITE=False`
-   with blank PostgreSQL host — no local PostgreSQL server required). To
-   connect to Supabase PostgreSQL instead, fill in `DATABASE_URL`,
-   `CONNECTION_STRING`, or `DB_HOST` / `DB_USER` / `DB_PASSWORD` / `DB_NAME`.
+   using local SQLite (`USE_SQLITE=True`, `DEBUG=True`,
+   `ALLOWED_HOSTS=127.0.0.1,localhost`, `SECURE_*=False` — no local
+   PostgreSQL server required). To connect to Supabase PostgreSQL instead,
+   set `USE_SQLITE=False` and fill in `CONNECTION_STRING` (or `DB_HOST` /
+   `DB_USER` / `DB_PASSWORD` / `DB_NAME`).
 
 4. **Apply migrations, seed sample data, and run the server:**
 
