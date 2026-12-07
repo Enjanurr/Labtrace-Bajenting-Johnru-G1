@@ -3,8 +3,10 @@ Django settings for labtrace project.
 Fully offline configuration: no CDN, no external services.
 """
 
-from pathlib import Path
+import logging
 import os
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -115,18 +117,109 @@ TEMPLATES = [
 WSGI_APPLICATION = "labtrace.wsgi.application"
 ASGI_APPLICATION = "labtrace.asgi.application"
 
-# --- Database (local SQLite file) ---------------------------------------
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME", "postgres"),
-        "USER": os.getenv("DB_USER"),
-        "PASSWORD": os.getenv("DB_PASSWORD"),
-        "HOST": os.getenv("DB_HOST"),
-        "PORT": os.getenv("DB_PORT", "5432"),
-        "OPTIONS": {"sslmode": "require"},
+# --- Database (Supabase PostgreSQL primary, SQLite fallback) ------------
+def _sqlite_database(base_dir):
+    return {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": base_dir / "db.sqlite3",
     }
-}
+
+
+def _parse_postgres_url(raw_url, default_sslmode, connect_timeout):
+    parsed = urlparse((raw_url or "").strip())
+    if parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname:
+        return None
+    query = parse_qs(parsed.query)
+    sslmode = query.get("sslmode", [default_sslmode])[0] or default_sslmode
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed.path.lstrip("/")) or "postgres",
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname,
+        "PORT": str(parsed.port or 5432),
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+        "OPTIONS": {
+            "sslmode": sslmode,
+            "connect_timeout": connect_timeout,
+        },
+    }
+
+
+def _build_postgres_database(default_sslmode, connect_timeout):
+    for env_key in ("DATABASE_URL", "CONNECTION_STRING"):
+        raw_url = os.getenv(env_key, "").strip()
+        if raw_url:
+            parsed = _parse_postgres_url(raw_url, default_sslmode, connect_timeout)
+            if parsed is not None:
+                return parsed
+
+    host = os.getenv("DB_HOST", "").strip()
+    user = os.getenv("DB_USER", "").strip()
+    if not host or not user:
+        return None
+
+    name = (
+        os.getenv("DB_NAME", "").strip()
+        or os.getenv("Database", "").strip()
+        or "postgres"
+    )
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": name,
+        "USER": user,
+        "PASSWORD": os.getenv("DB_PASSWORD", ""),
+        "HOST": host,
+        "PORT": os.getenv("DB_PORT", "5432").strip() or "5432",
+        "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
+        "OPTIONS": {
+            "sslmode": default_sslmode,
+            "connect_timeout": connect_timeout,
+        },
+    }
+
+
+def _is_postgres_reachable(pg_config, timeout):
+    try:
+        import psycopg
+
+        options = pg_config.get("OPTIONS", {})
+        conn = psycopg.connect(
+            host=pg_config["HOST"],
+            port=pg_config.get("PORT", "5432"),
+            dbname=pg_config["NAME"],
+            user=pg_config["USER"],
+            password=pg_config["PASSWORD"],
+            sslmode=options.get("sslmode", "require"),
+            connect_timeout=timeout,
+        )
+        conn.close()
+        return True
+    except Exception as exc:
+        logging.getLogger("labtrace.database").warning(
+            "PostgreSQL unreachable (%s); falling back to local SQLite.",
+            exc,
+        )
+        return False
+
+
+def _select_database(base_dir):
+    if _env_bool("USE_SQLITE", default=False):
+        return _sqlite_database(base_dir)
+    connect_timeout = int(os.getenv("DB_CONNECT_TIMEOUT", "3"))
+    default_sslmode = os.getenv("DB_SSLMODE", "require").strip() or "require"
+    pg_config = _build_postgres_database(default_sslmode, connect_timeout)
+    if pg_config is None:
+        return _sqlite_database(base_dir)
+    if _is_postgres_reachable(pg_config, connect_timeout):
+        return pg_config
+    return _sqlite_database(base_dir)
+
+
+USE_SQLITE = _env_bool("USE_SQLITE", default=False)
+DB_CONNECT_TIMEOUT = int(os.getenv("DB_CONNECT_TIMEOUT", "3"))
+DB_SSLMODE = os.getenv("DB_SSLMODE", "require").strip() or "require"
+DATABASES = {"default": _select_database(BASE_DIR)}
 
 # Lab rooms offered in the check-in form. Edit to match your lab.
 LAB_LOCATIONS = [
